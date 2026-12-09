@@ -1,8 +1,8 @@
-# Arquitetura do Programa - Diário Oficial de Maceió Downloader
+# Arquitetura do Programa - Diário Municipal Downloader
 
 ## 1. Visão Geral
 
-Aplicação desktop para Windows que baixa edições do Diário Oficial do Município de Maceió (https://www.diariomunicipal.com.br/maceio/) em um intervalo de datas, renomeando os arquivos segundo convenção definida.
+Aplicação desktop para Windows que baixa edições do Diário Municipal (Maceió e outros municípios que usam a plataforma SIGPub - https://www.diariomunicipal.com.br/) em um intervalo de datas, renomeando os arquivos segundo convenção definida.
 
 ## 2. Requisitos Funcionais
 
@@ -13,7 +13,7 @@ Aplicação desktop para Windows que baixa edições do Diário Oficial do Munic
 | RF03 | Navegar automaticamente pelo calendário do site (mês a mês) | Alta |
 | RF04 | Detectar quais dias possuem edição publicada | Alta |
 | RF05 | Baixar PDFs (edição simples e/ou certificada) | Alta |
-| RF06 | Renomear arquivos conforme convenção: `DO_MACEIO_YYYY-MM-DD_EDICAO_{id}.pdf` | Alta |
+| RF06 | Renomear arquivos conforme convenção: `DO_{MUNICIPIO}_YYYY-MM-DD_EDICAO_{id}.pdf` | Alta |
 | RF07 | Exibir progresso em tempo real (barra + logs) | Alta |
 | RF08 | Retry automático em falhas de rede | Média |
 | RF09 | Relatório final (sucessos, falhas, arquivos pulados) | Média |
@@ -141,7 +141,7 @@ sequenceDiagram
 ### 6.2 Convenção de Nomes
 
 ```
-Padrão: DO_MACEIO_{YYYY-MM-DD}_EDICAO_{id}_{tipo}.pdf
+Padrão: DO_{MUNICIPIO}_{YYYY-MM-DD}_EDICAO_{id}_{tipo}.pdf
 
 Exemplos:
 - DO_MACEIO_2026-12-08_EDICAO_118748_SIMPLES.pdf
@@ -154,7 +154,7 @@ Configurável via UI (tokens disponíveis: `{date}`, `{id}`, `{tipo}`, `{parte}`
 ## 7. Estrutura de Pastas
 
 ```
-programa-diario-oficial/
+diario-municipal-downloader/
 ├── .github/
 │   ├── workflows/
 │   │   ├── ci.yml              # CI: lint, test, typecheck
@@ -232,8 +232,8 @@ programa-diario-oficial/
 
 ```json
 {
-  "appId": "com.maceio.diario-oficial-downloader",
-  "productName": "Diário Oficial Maceió Downloader",
+  "appId": "com.luizluna.diario-municipal-downloader",
+  "productName": "Diário Municipal Downloader",
   "copyright": "Copyright © 2025",
   "directories": {
     "output": "dist",
@@ -259,14 +259,14 @@ programa-diario-oficial/
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Diário Oficial Maceió",
+    "shortcutName": "Diário Municipal Downloader",
     "installerHeaderIcon": "resources/installer-header.bmp",
     "license": "resources/license.txt"
   },
   "publish": {
     "provider": "github",
-    "owner": "SEU_USUARIO",
-    "repo": "programa-diario-oficial"
+    "owner": "Lu1zLuna",
+    "repo": "diario-municipal-downloader"
   }
 }
 ```

@@ -9,9 +9,9 @@ updates:
       timezone: 'America/Sao_Paulo'
     open-pull-requests-limit: 10
     reviewers:
-      - 'SEU_USUARIO_GITHUB'
+      - 'Lu1zLuna'
     assignees:
-      - 'SEU_USUARIO_GITHUB'
+      - 'Lu1zLuna'
     labels:
       - 'dependencies'
       - 'automated'

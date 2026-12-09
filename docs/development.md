@@ -66,7 +66,7 @@ sequenceDiagram
     participant IPC as IPC Bridge
     participant Main as Main Process
     participant PW as Playwright
-    participant Site as diariomunicipal.com.br
+    participant Site as diariomunicipal.com.br (SIGPub)
     participant FS as Sistema de Arquivos
 
     U->>UI: Preenche formulário + "Iniciar"

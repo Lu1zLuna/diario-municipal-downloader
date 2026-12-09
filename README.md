@@ -1,6 +1,6 @@
-# Diário Oficial Maceió Downloader
+# Diário Municipal Downloader
 
-Aplicação desktop para Windows que baixa edições do Diário Oficial do Município de Maceió (https://www.diariomunicipal.com.br/maceio/) em um intervalo de datas, com renomeação automática segundo convenção personalizável.
+Aplicação desktop para Windows que baixa edições do Diário Municipal (Maceió e outros municípios que usam a plataforma SIGPub) em um intervalo de datas, com renomeação automática segundo convenção personalizável.
 
 ## Screenshots
 
@@ -47,9 +47,9 @@ Aplicação desktop para Windows que baixa edições do Diário Oficial do Munic
 
 ### Baixar a versão mais recente
 
-Acesse a [Página de Releases](https://github.com/SEU_USUARIO/programa-diario-oficial/releases) e baixe:
-- `Diário Oficial Maceió Downloader Setup x64.exe` - Instalador completo
-- `Diário Oficial Maceió Downloader Portable x64.zip` - Versão portátil (não requer instalação)
+Acesse a [Página de Releases](https://github.com/Lu1zLuna/diario-municipal-downloader/releases) e baixe:
+- `Diário Municipal Downloader Setup x64.exe` - Instalador completo
+- `Diário Municipal Downloader Portable x64.zip` - Versão portátil (não requer instalação)
 
 ### Instalação
 
@@ -193,7 +193,7 @@ pnpm typecheck
 ## Estrutura do Projeto
 
 ```
-programa-diario-oficial/
+diario-municipal-downloader/
 ├── .github/
 │   ├── workflows/          # CI/CD (GitHub Actions)
 │   └── dependabot.yml
@@ -257,7 +257,7 @@ MIT License. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
 
 ## Suporte
 
-Se encontrar problemas, abra uma [issue](https://github.com/SEU_USUARIO/programa-diario-oficial/issues) no GitHub relatando:
+Se encontrar problemas, abra uma [issue](https://github.com/Lu1zLuna/diario-municipal-downloader/issues) no GitHub relatando:
 - Versão do programa
 - Versão do Windows
 - Descrição do problema
@@ -266,4 +266,4 @@ Se encontrar problemas, abra uma [issue](https://github.com/SEU_USUARIO/programa
 
 ---
 
-Desenvolvido com ❤️ para facilitar o acesso ao Diário Oficial de Maceió.
+Desenvolvido com ❤️ para facilitar o acesso ao Diário Municipal.
