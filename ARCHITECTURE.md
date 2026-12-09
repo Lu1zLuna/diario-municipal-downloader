@@ -1,0 +1,360 @@
+# Arquitetura do Programa - Diário Oficial de Maceió Downloader
+
+## 1. Visão Geral
+
+Aplicação desktop para Windows que baixa edições do Diário Oficial do Município de Maceió (https://www.diariomunicipal.com.br/maceio/) em um intervalo de datas, renomeando os arquivos segundo convenção definida.
+
+## 2. Requisitos Funcionais
+
+| ID | Requisito | Prioridade |
+|----|-----------|------------|
+| RF01 | Selecionar data inicial e data final via calendário visual | Alta |
+| RF02 | Selecionar pasta de destino via dialog nativo do Windows | Alta |
+| RF03 | Navegar automaticamente pelo calendário do site (mês a mês) | Alta |
+| RF04 | Detectar quais dias possuem edição publicada | Alta |
+| RF05 | Baixar PDFs (edição simples e/ou certificada) | Alta |
+| RF06 | Renomear arquivos conforme convenção: `DO_MACEIO_YYYY-MM-DD_EDICAO_{id}.pdf` | Alta |
+| RF07 | Exibir progresso em tempo real (barra + logs) | Alta |
+| RF08 | Retry automático em falhas de rede | Média |
+| RF09 | Relatório final (sucessos, falhas, arquivos pulados) | Média |
+| RF10 | Configurar convenção de nomes via interface | Baixa |
+
+## 3. Requisitos Não-Funcionais
+
+| ID | Requisito | Especificação |
+|----|-----------|---------------|
+| RNF01 | Plataforma alvo | Windows 10/11 (x64) |
+| RNF02 | Instalação | Instalador `.exe` (NSIS) ou portable |
+| RNF03 | Performance | Download paralelo (máx. 3 simultâneos) |
+| RNF04 | Resiliência | Retry exponencial (3 tentativas, backoff 2s/4s/8s) |
+| RNF05 | Logs | Arquivo de log rotativo (últimos 7 dias) |
+| RNF06 | Acessibilidade | Suporte a leitores de tela (ARIA) |
+| RNF07 | Atualizações | Verificação automática de nova versão (GitHub Releases) |
+
+## 4. Stack Tecnológica
+
+### Core (Processo Principal - Main Process)
+| Tecnologia | Versão | Justificativa |
+|------------|--------|---------------|
+| **Electron** | 30.x LTS | Framework desktop maduro, acesso nativo ao FS, dialogs, auto-updater |
+| **Node.js** | 20.x LTS | Runtime JavaScript estável, suporte longo |
+| **Playwright** | 1.48+ | Automação de navegador headless robusta, suporte a Chromium/Firefox/WebKit |
+| **electron-updater** | 6.x | Atualizações automáticas via GitHub Releases |
+| **electron-log** | 5.x | Logging estruturado com rotação de arquivos |
+
+### Renderer (Interface - UI Process)
+| Tecnologia | Versão | Justificativa |
+|------------|--------|---------------|
+| **React** | 18.x | Componentes reutilizáveis, ecossistema maduro |
+| **TypeScript** | 5.x | Tipagem estática, manutenibilidade |
+| **Vite** | 5.x | Build rápido, HMR, otimizado para Electron |
+| **Tailwind CSS** | 3.x | Estilização utilitária, dark mode nativo, responsivo |
+| **Radix UI / shadcn-ui** | Latest | Componentes acessíveis, não opinativos |
+| **React Hook Form** | 7.x | Formulários performáticos, validação |
+| **Zod** | 3.x | Validação de schema type-safe |
+| **date-fns** | 3.x | Manipulação de datas imutável, leve |
+| **zustand** | 4.x | Estado global simples, sem boilerplate |
+
+### Utilitários Compartilhados
+| Tecnologia | Uso |
+|------------|-----|
+| **electron-store** | Persistência de configurações (pasta destino, convenção de nomes, tema) |
+| **p-limit** | Controle de concorrência de downloads |
+| **axios** | HTTP client para downloads diretos (quando URL conhecida) |
+
+## 5. Arquitetura do Sistema
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        ELECTRON APP                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  ┌──────────────────┐     IPC (contextBridge)     ┌──────────┐  │
+│  │  RENDERER PROCESS │ ◄─────────────────────────► │  MAIN    │  │
+│  │  (React + Vite)   │                            │  PROCESS │  │
+│  │                   │   download-progress        │  (Node)  │  │
+│  │  - UI Components  │   download-complete        │          │  │
+│  │  - Forms/State    │   log-message              │  - Playwright    │
+│  │  - Progress Bar   │   select-folder            │  - File System   │
+│  │                   │   save-config              │  - Auto Updater  │
+│  └──────────────────┘                            └──────────┘  │
+│                                                                  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 5.1 Separação de Responsabilidades
+
+**Main Process (Node.js + Playwright):**
+- Inicialização do Playwright (browser context persistente)
+- Navegação pelo calendário do site
+- Extração de URLs de download
+- Download dos arquivos (streams + retry)
+- Escrita no sistema de arquivos
+- Diálogos nativos (seleção de pasta, alertas)
+- Auto-updater
+- Logging para arquivo
+
+**Renderer Process (React):**
+- Interface do usuário
+- Validação de formulário (datas, pasta)
+- Exibição de progresso (lista de downloads, barra, logs)
+- Comunicação via `contextBridge` (preload script)
+
+**Preload Script:**
+- Exponha APIs seguras via `contextBridge`
+- `ipcRenderer.invoke` para chamadas síncronas/assíncronas
+- Event listeners para progresso em tempo real
+
+## 6. Fluxo de Dados
+
+### 6.1 Fluxo Principal de Download
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Renderer
+    participant Main
+    participant Playwright
+    participant Site
+    participant FS
+
+    User->>Renderer: Preenche datas + pasta + clica "Iniciar"
+    Renderer->>Main: ipcInvoke('start-download', {start, end, folder, options})
+    Main->>Playwright: launch({headless: true})
+    loop Para cada mês no intervalo
+        Main->>Playwright: goto(calendário mês/ano)
+        Main->>Playwright: waitForSelector('.calendario-dia[data-has-edicao]')
+        Main->>Playwright: evaluate(extrairDiasComEdicao)
+        Playwright-->>Main: [{date, edicaoId, urls}]
+    end
+    Main->>Main: Filtrar por intervalo [start, end]
+    par Download paralelo (max 3)
+        Main->>Site: GET pdfUrl (com retry)
+        Site-->>Main: stream PDF
+        Main->>FS: writeFile(renamedPath)
+        Main->>Renderer: emit('download-progress', {current, total, file})
+    end
+    Main->>Renderer: emit('download-complete', {report})
+    Renderer->>User: Exibe relatório final
+```
+
+### 6.2 Convenção de Nomes
+
+```
+Padrão: DO_MACEIO_{YYYY-MM-DD}_EDICAO_{id}_{tipo}.pdf
+
+Exemplos:
+- DO_MACEIO_2026-12-08_EDICAO_118748_SIMPLES.pdf
+- DO_MACEIO_2026-12-08_EDICAO_118748_CERTIFICADA.pdf
+- DO_MACEIO_2026-12-08_EDICAO_118748_v1p1.pdf (se houver partes)
+```
+
+Configurável via UI (tokens disponíveis: `{date}`, `{id}`, `{tipo}`, `{parte}`, `{municipio}`, `{sequencial}`).
+
+## 7. Estrutura de Pastas
+
+```
+programa-diario-oficial/
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml              # CI: lint, test, typecheck
+│   │   └── release.yml         # CD: build + publish release
+│   └── dependabot.yml
+├── docs/
+│   ├── architecture.md         # Este arquivo
+│   ├── development.md          # Guia de desenvolvimento
+│   └── user-guide.md           # Manual do usuário
+├── resources/
+│   ├── icon.ico                # Ícone Windows (256x256)
+│   ├── icon.png                # Ícone macOS/Linux (512x512)
+│   └── installer-header.bmp    # Header NSIS (150x57)
+├── src/
+│   ├── main/                   # Main Process (TypeScript)
+│   │   ├── index.ts            # Entry point
+│   │   ├── ipc-handlers.ts     # Handlers IPC
+│   │   ├── scraper/
+│   │   │   ├── index.ts        # Orquestrador
+│   │   │   ├── calendar.ts     # Navegação calendário
+│   │   │   ├── extractor.ts    # Extração URLs
+│   │   │   └── types.ts        # Tipos compartilhados
+│   │   ├── downloader/
+│   │   │   ├── index.ts        # Gerenciador downloads
+│   │   │   ├── file-namer.ts   # Convenção de nomes
+│   │   │   └── retry.ts        # Lógica retry
+│   │   ├── config/
+│   │   │   └── store.ts        # electron-store wrapper
+│   │   ├── updater.ts          # Auto-updater config
+│   │   └── logger.ts           # electron-log config
+│   ├── preload/
+│   │   └── index.ts            # contextBridge API
+│   └── renderer/               # React App (Vite)
+│       ├── index.html
+│       ├── src/
+│       │   ├── main.tsx        # Entry React
+│       │   ├── App.tsx
+│       │   ├── components/
+│       │   │   ├── ui/         # Componentes base (Button, Input, Card, Progress)
+│       │   │   ├── forms/      # DateRangePicker, FolderPicker
+│       │   │   ├── download/   # DownloadList, ProgressBar, LogViewer
+│       │   │   └── layout/     # Header, Footer, Sidebar
+│       │   ├── hooks/
+│       │   │   ├── useDownload.ts
+│       │   │   ├── useConfig.ts
+│       │   │   └── useIpc.ts
+│       │   ├── store/
+│       │   │   └── index.ts    # zustand store
+│       │   ├── types/
+│       │   │   └── index.ts    # Tipos compartilhados (ipc, config)
+│       │   ├── utils/
+│       │   │   ├── date.ts
+│       │   │   ├── format.ts
+│       │   │   └── validation.ts
+│       │   └── styles/
+│       │       └── globals.css # Tailwind imports
+│       └── vite.config.ts
+├── build/                      # Config electron-builder
+│   └── builder-config.js
+├── tests/
+│   ├── main/                   # Testes unitários main process
+│   ├── renderer/               # Testes componentes React
+│   └── e2e/                    # Testes Playwright (app completo)
+├── .eslintrc.json
+├── .prettierrc
+├── tsconfig.json               # Base config
+├── tsconfig.main.json          # Main process config
+├── tsconfig.renderer.json      # Renderer config
+├── package.json
+├── pnpm-lock.yaml
+└── README.md
+```
+
+## 8. Configuração de Build (electron-builder)
+
+```json
+{
+  "appId": "com.maceio.diario-oficial-downloader",
+  "productName": "Diário Oficial Maceió Downloader",
+  "copyright": "Copyright © 2025",
+  "directories": {
+    "output": "dist",
+    "buildResources": "resources"
+  },
+  "files": [
+    "dist/main/**/*",
+    "dist/renderer/**/*",
+    "dist/preload/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "portable", "arch": ["x64"] }
+    ],
+    "icon": "resources/icon.ico",
+    "artifactName": "${productName}-Setup-${version}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Diário Oficial Maceió",
+    "installerHeaderIcon": "resources/installer-header.bmp",
+    "license": "resources/license.txt"
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "SEU_USUARIO",
+    "repo": "programa-diario-oficial"
+  }
+}
+```
+
+## 9. Segurança (Electron Security Checklist)
+
+| Medida | Implementação |
+|--------|---------------|
+| Context Isolation | `contextIsolation: true` (padrão Electron 20+) |
+| Node Integration | `nodeIntegration: false` no renderer |
+| Preload Script | `contextBridge.exposeInMainWorld` com API tipada |
+| CSP | `Content-Security-Policy` no `index.html` |
+| Permissions | `webPreferences: { sandbox: true }` onde possível |
+| External Navigation | Bloquear `will-navigate` e `new-window` |
+| IPC Validation | Validar todos os inputs no main process (Zod) |
+
+## 10. Tratamento de Erros e Edge Cases
+
+| Cenário | Estratégia |
+|---------|------------|
+| Site indisponível | Timeout 30s, retry 3x, erro amigável na UI |
+| Data sem edição | Pular silenciosamente, log informativo |
+| PDF corrompido | Verificar `Content-Type` + magic bytes, retry |
+| Pasta sem permissão | Dialog nativo para nova seleção |
+| Nome duplicado | Sufixo `_1`, `_2` ou pular (configurável) |
+| Conexão perdida no meio | Retomar downloads pendentes ao reiniciar |
+| Atualização do site quebrar seletores | Logs detalhados + issue template no GitHub |
+
+## 11. Testes
+
+| Camada | Ferramenta | Cobertura Alvo |
+|--------|------------|----------------|
+| Unit (main) | Vitest | 80%+ (file-namer, retry, extractor) |
+| Unit (renderer) | Vitest + React Testing Library | 70%+ (hooks, utils, components) |
+| Integration | Playwright (teste do app empacotado) | Fluxos críticos: download completo |
+| E2E Smoke | Script CI | Build + launch + fechar |
+
+## 12. CI/CD Pipeline (GitHub Actions)
+
+```yaml
+# .github/workflows/ci.yml
+jobs:
+  lint-typecheck:
+    runs-on: ubuntu-latest
+    steps: [checkout, setup-node, pnpm install, lint, typecheck]
+
+  test:
+    runs-on: ubuntu-latest
+    steps: [checkout, setup-node, pnpm install, test]
+
+  build:
+    needs: [lint-typecheck, test]
+    runs-on: windows-latest  # Build Windows nativo
+    steps: [checkout, setup-node, pnpm install, build]
+    outputs: artifact paths
+
+  release:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: windows-latest
+    steps: [download artifacts, publish to GitHub Releases]
+```
+
+## 13. Versionamento e Release
+
+- **SemVer**: `MAJOR.MINOR.PATCH`
+- **Branches**: `main` (produção), `develop` (integração)
+- **Conventional Commits**: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`
+- **Changelog**: Gerado automaticamente via `auto-changelog` ou `release-it`
+
+## 14. Métricas e Telemetria (Opcional/Futuro)
+
+- Opt-in para telemetria anônima (versão Node, Electron, OS, duração downloads, taxa erro)
+- Respeitar `Do Not Track` e LGPD
+
+## 15. Próximos Passos
+
+1. [ ] Inicializar repositório Git + GitHub
+2. [ ] Configurar `pnpm` + workspaces (monorepo opcional)
+3. [ ] Scaffold Electron + Vite + React + TypeScript
+4. [ ] Implementar `scraper/calendar.ts` (navegação mês a mês)
+5. [ ] Implementar `downloader/` com retry + concorrência
+6. [ ] UI: Formulário datas + pasta + botão iniciar
+7. [ ] UI: Lista de progresso + logs
+8. [ ] Configurar electron-builder + NSIS
+9. [ ] CI/CD GitHub Actions
+10. [ ] Primeira release (v0.1.0-beta)
+
+---
+
+*Documento vivo - atualizar conforme decisões de arquitetura evoluem.*

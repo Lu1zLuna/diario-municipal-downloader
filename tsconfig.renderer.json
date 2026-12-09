@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist/renderer",
+    "rootDir": "src/renderer/src",
+    "declaration": false,
+    "sourceMap": true,
+    "types": ["vite/client", "electron"]
+  },
+  "include": ["src/renderer/src/**/*", "src/renderer/vite-env.d.ts"],
+  "exclude": ["node_modules", "dist", "src/main", "src/preload"]
+}

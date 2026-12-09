@@ -1,0 +1,64 @@
+version: 2
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'America/Sao_Paulo'
+    open-pull-requests-limit: 10
+    reviewers:
+      - 'SEU_USUARIO_GITHUB'
+    assignees:
+      - 'SEU_USUARIO_GITHUB'
+    labels:
+      - 'dependencies'
+      - 'automated'
+    commit-message:
+      prefix: 'chore(deps)'
+      include: 'scope'
+    groups:
+      electron:
+        patterns:
+          - 'electron*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      playwright:
+        patterns:
+          - 'playwright*'
+          - '@playwright*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      react:
+        patterns:
+          - 'react*'
+          - '@radix-ui*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      tailwind:
+        patterns:
+          - 'tailwind*'
+          - 'autoprefixer'
+          - 'postcss*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      typescript:
+        patterns:
+          - 'typescript*'
+          - '@types/*'
+          - '@typescript-eslint/*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      testing:
+        patterns:
+          - 'vitest*'
+          - '@testing-library/*'
+        update-types:
+          - 'minor'
+          - 'patch'
