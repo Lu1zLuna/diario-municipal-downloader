@@ -1,8 +1,8 @@
 {
-  "name": "diario-oficial-maceio-downloader",
+  "name": "diario-municipal-downloader",
   "version": "0.1.0",
-  "description": "Aplicação desktop para baixar edições do Diário Oficial de Maceió",
-  "author": "Seu Nome <seu@email.com>",
+  "description": "Aplicação desktop para baixar edições do Diário Municipal (Maceió e outros municípios)",
+  "author": "Luiz Luna <luizluna@users.noreply.github.com>",
   "license": "MIT",
   "main": "dist/main/index.js",
   "scripts": {
@@ -83,8 +83,8 @@
     "zustand": "^4.5.4"
   },
   "build": {
-    "appId": "com.maceio.diario-oficial-downloader",
-    "productName": "Diário Oficial Maceió Downloader",
+    "appId": "com.luizluna.diario-municipal-downloader",
+    "productName": "Diário Municipal Downloader",
     "copyright": "Copyright © 2025",
     "directories": {
       "output": "dist",
@@ -116,14 +116,14 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Diário Oficial Maceió",
+      "shortcutName": "Diário Municipal Downloader",
       "installerHeaderIcon": "resources/installer-header.bmp",
       "license": "resources/license.txt"
     },
     "publish": {
       "provider": "github",
-      "owner": "SEU_USUARIO_GITHUB",
-      "repo": "programa-diario-oficial"
+      "owner": "Lu1zLuna",
+      "repo": "diario-municipal-downloader"
     }
   },
   "engines": {

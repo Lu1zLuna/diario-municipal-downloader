@@ -1,6 +1,6 @@
 # Contribuindo
 
-Obrigado pelo interesse em contribuir com o **Diário Oficial Maceió Downloader**! Este documento descreve como você pode ajudar.
+Obrigado pelo interesse em contribuir com o **Diário Municipal Downloader**! Este documento descreve como você pode ajudar.
 
 ## Código de Conduta
 
