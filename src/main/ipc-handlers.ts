@@ -1,4 +1,4 @@
-import { dialog, ipcMain, shell } from 'electron';
+import { BrowserWindow, dialog, ipcMain, screen, shell } from 'electron';
 import { z } from 'zod';
 import { configStore, type Config } from './config/store.js';
 import { getAvailableTokens, validateConvention } from './downloader/file-namer.js';
@@ -52,6 +52,23 @@ export function setupIpcHandlers(): void {
 
   ipcMain.handle('naming:validate', async (_event, convention: string) => {
     return validateConvention(convention);
+  });
+
+  // === Janela compacta / expandida ===
+  ipcMain.handle('window:set-expanded', (event, expanded: boolean) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window) {
+      return { success: false };
+    }
+
+    const bounds = window.getBounds();
+    const workArea = screen.getDisplayMatching(bounds).workArea;
+    const width = expanded ? Math.min(1040, workArea.width) : 420;
+    const x = Math.min(Math.max(bounds.x, workArea.x), workArea.x + workArea.width - width);
+    const height = Math.max(bounds.height, 660);
+
+    window.setBounds({ x, y: bounds.y, width, height });
+    return { success: true, expanded };
   });
 
   // === Seleção de pasta ===

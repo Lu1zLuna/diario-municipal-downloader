@@ -80,19 +80,21 @@ Marque as opções desejadas:
 
 ### 4. Configurar a Convenção de Nomes
 
-Os arquivos são renomeados automaticamente. Exemplo padrão:
+Os arquivos são renomeados automaticamente com o mesmo padrão que o site usa. Exemplo padrão:
 ```
-DO_MACEIO_2026-12-08_EDICAO_118748_SIMPLES.pdf
+Diario Oficial 13_11_2026.pdf
+Diario Oficial 13_11_2026_extraA.pdf   (segunda edição do mesmo dia)
 ```
 
 Tokens disponíveis:
 | Token | Descrição | Exemplo |
 |-------|-----------|---------|
-| `{date}` | Data completa (YYYY-MM-DD) | `2026-12-08` |
-| `{dateBr}` | Data brasileira (DD-MM-YYYY) | `08-12-2026` |
+| `{day}` | Dia (DD) | `13` |
+| `{month}` | Mês (MM) | `11` |
 | `{year}` | Ano | `2026` |
-| `{month}` | Mês | `12` |
-| `{day}` | Dia | `08` |
+| `{extra}` | Sufixo da edição extra do dia | `_extraA` |
+| `{date}` | Data completa (YYYY-MM-DD) | `2026-11-13` |
+| `{dateBr}` | Data brasileira (DD-MM-YYYY) | `13-11-2026` |
 | `{id}` | ID da edição | `118748` |
 | `{tipo}` | Tipo (SIMPLES/CERTIFICADA) | `SIMPLES` |
 | `{parte}` | Parte da edição | `p1` |

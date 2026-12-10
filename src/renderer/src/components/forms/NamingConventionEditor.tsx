@@ -15,13 +15,13 @@ interface NamingConventionEditorProps {
   disabled?: boolean;
 }
 
-const DEFAULT_CONVENTION = 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf';
+const DEFAULT_CONVENTION = 'Diario Oficial {day}_{month}_{year}{extra}.pdf';
 
 const PRESETS = [
-  { name: 'Padrão', value: 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf' },
-  { name: 'Com sequência', value: 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}_{sequencial}.pdf' },
-  { name: 'Data BR', value: 'DO_MACEIO_{dateBr}_EDICAO_{id}_{tipo}.pdf' },
-  { name: 'Simples', value: '{date}_{id}_{tipo}.pdf' },
+  { name: 'Diário Oficial', value: 'Diario Oficial {day}_{month}_{year}{extra}.pdf' },
+  { name: 'Com ID', value: 'Diario Oficial {day}_{month}_{year}{extra}_{id}.pdf' },
+  { name: 'Data BR', value: 'DO_MACEIO_{dateBr}_{id}.pdf' },
+  { name: 'Simples', value: '{date}_{id}.pdf' },
 ];
 
 export function NamingConventionEditor({
@@ -164,9 +164,7 @@ export function NamingConventionEditor({
         <div className="p-3 bg-muted/50 rounded-md border">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-medium text-muted-foreground">Pré-visualização:</span>
-            <span className="text-xs text-muted-foreground">
-              Exemplo para 08/12/2026, edição 118748, tipo SIMPLES
-            </span>
+            <span className="text-xs text-muted-foreground">Exemplo para 13/11/2026</span>
           </div>
           <code className="font-mono text-sm text-foreground break-all">{preview}</code>
         </div>

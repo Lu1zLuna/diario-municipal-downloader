@@ -3,7 +3,7 @@ import type { Config } from '../../shared/types.js';
 
 const DEFAULTS: Config = {
   downloadFolder: '',
-  namingConvention: 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf',
+  namingConvention: 'Diario Oficial {day}_{month}_{year}{extra}.pdf',
   downloadCertificada: false,
   downloadSimples: true,
   maxConcurrentDownloads: 3,
@@ -30,6 +30,13 @@ const store = new Store<Config>({
     autoCheckUpdates: { type: 'boolean' },
   },
 });
+
+// Quem já rodou a versão anterior ficou com a convenção antiga salva; como ela
+// era o padrão e não uma escolha, trocamos pela nova.
+const LEGACY_DEFAULT_CONVENTION = 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf';
+if (store.get('namingConvention') === LEGACY_DEFAULT_CONVENTION) {
+  store.set('namingConvention', DEFAULTS.namingConvention);
+}
 
 export interface ConfigStoreApi {
   get<K extends keyof Config>(key: K): Config[K];

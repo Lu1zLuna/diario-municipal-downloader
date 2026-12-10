@@ -31,6 +31,11 @@ export interface ElectronAPI {
     selectFolder: () => Promise<string | null>;
   };
 
+  // Window
+  window: {
+    setExpanded: (expanded: boolean) => Promise<{ success: boolean; expanded?: boolean }>;
+  };
+
   // Download
   download: {
     start: (
@@ -85,6 +90,10 @@ const electronAPI: ElectronAPI = {
 
   dialog: {
     selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
+  },
+
+  window: {
+    setExpanded: expanded => ipcRenderer.invoke('window:set-expanded', expanded),
   },
 
   download: {

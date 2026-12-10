@@ -93,96 +93,112 @@ export class DownloadManager {
 
   private createDownloadTasks(edicoes: EdicaoDia[]): DownloadTask[] {
     const tasks: DownloadTask[] = [];
+    const usedPaths = new Set<string>();
+    const extras = this.buildExtraSuffixes(edicoes);
+
+    const addTask = (
+      edicao: EdicaoDia,
+      tipo: 'simples' | 'certificada',
+      url: string,
+      parte?: number
+    ): void => {
+      this.sequentialCounter++;
+      const extra = extras.get(`${edicao.date}|${edicao.edicaoId}`) ?? '';
+      const basePath = resolveOutputPath(
+        this.options.downloadFolder,
+        this.options.namingConvention,
+        edicao.date,
+        edicao.edicaoId,
+        tipo,
+        { extra, parte, sequencial: this.sequentialCounter }
+      );
+      const preferredSuffix = parte ? `_p${parte}` : tipo === 'certificada' ? '_certificada' : '';
+
+      tasks.push({
+        id: `${tipo}-${edicao.date}-${edicao.edicaoId}${parte ? `-p${parte}` : ''}`,
+        date: edicao.date,
+        edicaoId: edicao.edicaoId,
+        tipo,
+        url,
+        parte,
+        outputPath: this.uniquePath(basePath, preferredSuffix, usedPaths),
+      });
+    };
 
     for (const edicao of edicoes) {
       if (this.options.downloadSimples && edicao.urls.simples) {
-        this.sequentialCounter++;
-        tasks.push({
-          id: `simples-${edicao.date}-${edicao.edicaoId}`,
-          date: edicao.date,
-          edicaoId: edicao.edicaoId,
-          tipo: 'simples',
-          url: edicao.urls.simples,
-          outputPath: resolveOutputPath(
-            this.options.downloadFolder,
-            this.options.namingConvention,
-            edicao.date,
-            edicao.edicaoId,
-            'simples',
-            undefined,
-            this.sequentialCounter
-          ),
-        });
+        addTask(edicao, 'simples', edicao.urls.simples);
       }
-
       if (this.options.downloadCertificada && edicao.urls.certificada) {
-        this.sequentialCounter++;
-        tasks.push({
-          id: `certificada-${edicao.date}-${edicao.edicaoId}`,
-          date: edicao.date,
-          edicaoId: edicao.edicaoId,
-          tipo: 'certificada',
-          url: edicao.urls.certificada,
-          outputPath: resolveOutputPath(
-            this.options.downloadFolder,
-            this.options.namingConvention,
-            edicao.date,
-            edicao.edicaoId,
-            'certificada',
-            undefined,
-            this.sequentialCounter
-          ),
-        });
+        addTask(edicao, 'certificada', edicao.urls.certificada);
       }
 
-      // Partes (se houver)
-      if (edicao.partes) {
-        for (const parte of edicao.partes) {
-          if (this.options.downloadSimples && parte.urls.simples) {
-            this.sequentialCounter++;
-            tasks.push({
-              id: `simples-${edicao.date}-${edicao.edicaoId}-p${parte.numero}`,
-              date: edicao.date,
-              edicaoId: edicao.edicaoId,
-              tipo: 'simples',
-              url: parte.urls.simples,
-              parte: parte.numero,
-              outputPath: resolveOutputPath(
-                this.options.downloadFolder,
-                this.options.namingConvention,
-                edicao.date,
-                edicao.edicaoId,
-                'simples',
-                parte.numero,
-                this.sequentialCounter
-              ),
-            });
-          }
-          if (this.options.downloadCertificada && parte.urls.certificada) {
-            this.sequentialCounter++;
-            tasks.push({
-              id: `certificada-${edicao.date}-${edicao.edicaoId}-p${parte.numero}`,
-              date: edicao.date,
-              edicaoId: edicao.edicaoId,
-              tipo: 'certificada',
-              url: parte.urls.certificada,
-              parte: parte.numero,
-              outputPath: resolveOutputPath(
-                this.options.downloadFolder,
-                this.options.namingConvention,
-                edicao.date,
-                edicao.edicaoId,
-                'certificada',
-                parte.numero,
-                this.sequentialCounter
-              ),
-            });
-          }
+      for (const parte of edicao.partes ?? []) {
+        if (this.options.downloadSimples && parte.urls.simples) {
+          addTask(edicao, 'simples', parte.urls.simples, parte.numero);
+        }
+        if (this.options.downloadCertificada && parte.urls.certificada) {
+          addTask(edicao, 'certificada', parte.urls.certificada, parte.numero);
         }
       }
     }
 
     return tasks;
+  }
+
+  /**
+   * O site publica mais de uma edição no mesmo dia e nomeia a segunda em diante
+   * como `_extraA`, `_extraB`... A primeira do dia fica sem sufixo.
+   */
+  private buildExtraSuffixes(edicoes: EdicaoDia[]): Map<string, string> {
+    const extras = new Map<string, string>();
+    const porData = new Map<string, number>();
+    const ordenadas = [...edicoes].sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.edicaoId.localeCompare(b.edicaoId, 'pt-BR', { numeric: true })
+    );
+
+    for (const edicao of ordenadas) {
+      const indice = porData.get(edicao.date) ?? 0;
+      const sufixo = indice === 0 ? '' : `_extra${String.fromCharCode(64 + indice)}`;
+      extras.set(`${edicao.date}|${edicao.edicaoId}`, sufixo);
+      porData.set(edicao.date, indice + 1);
+    }
+
+    return extras;
+  }
+
+  /** Evita colisão quando a convenção não distingue tipo, parte ou edição. */
+  private uniquePath(basePath: string, preferredSuffix: string, used: Set<string>): string {
+    const key = (value: string) => value.toLowerCase();
+    if (!used.has(key(basePath))) {
+      used.add(key(basePath));
+      return basePath;
+    }
+
+    if (preferredSuffix) {
+      const candidate = this.withSuffix(basePath, preferredSuffix);
+      if (!used.has(key(candidate))) {
+        used.add(key(candidate));
+        return candidate;
+      }
+    }
+
+    for (let i = 2; i < 1000; i++) {
+      const candidate = this.withSuffix(basePath, ` (${i})`);
+      if (!used.has(key(candidate))) {
+        used.add(key(candidate));
+        return candidate;
+      }
+    }
+
+    return basePath;
+  }
+
+  private withSuffix(filePath: string, suffix: string): string {
+    const ext = path.extname(filePath);
+    return `${filePath.slice(0, filePath.length - ext.length)}${suffix}${ext}`;
   }
 
   private async downloadTask(

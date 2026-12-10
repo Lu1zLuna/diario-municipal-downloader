@@ -6,6 +6,15 @@ export interface NamingToken {
   example: string;
 }
 
+export interface NamingOptions {
+  /** Sufixo da edição extra do dia: '' na primeira, '_extraA', '_extraB'... */
+  extra?: string;
+  /** Número da parte, quando a edição é publicada em partes. */
+  parte?: number;
+  /** Número sequencial do download. */
+  sequencial?: number;
+}
+
 interface NamingTokens {
   date: string; // YYYY-MM-DD
   dateBr: string; // DD-MM-YYYY
@@ -13,13 +22,18 @@ interface NamingTokens {
   month: string; // MM
   day: string; // DD
   id: string; // ID da edição
-  tipo: string; // 'simples' | 'certificada'
-  parte: string; // Número da parte (vazio se não houver)
+  tipo: string; // 'SIMPLES' | 'CERTIFICADA'
+  extra: string; // '', '_extraA', '_extraB'...
+  parte: string; // 'p1', 'p2'...
   municipio: string; // 'MACEIO'
-  sequencial: string; // Número sequencial do download
+  sequencial: string; // '0001'
 }
 
-const DEFAULT_CONVENTION = 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf';
+/**
+ * Convenção padrão: o mesmo nome que o site usa nos PDFs.
+ * Diario Oficial 13_11_2026.pdf / Diario Oficial 13_11_2026_extraA.pdf
+ */
+export const DEFAULT_CONVENTION = 'Diario Oficial {day}_{month}_{year}{extra}.pdf';
 
 function sanitizeFileName(name: string): string {
   // Remover caracteres inválidos no Windows
@@ -53,8 +67,7 @@ export function generateFileName(
   date: string, // YYYY-MM-DD
   edicaoId: string,
   tipo: 'simples' | 'certificada',
-  parte?: number,
-  sequencial?: number
+  options: NamingOptions = {}
 ): string {
   const [year, month, day] = date.split('-');
   const dateBr = `${day}-${month}-${year}`;
@@ -67,9 +80,10 @@ export function generateFileName(
     day,
     id: edicaoId,
     tipo: tipo === 'simples' ? 'SIMPLES' : 'CERTIFICADA',
-    parte: parte ? `p${parte}` : '',
+    extra: options.extra ?? '',
+    parte: options.parte ? `p${options.parte}` : '',
     municipio: 'MACEIO',
-    sequencial: sequencial ? String(sequencial).padStart(4, '0') : '',
+    sequencial: options.sequencial ? String(options.sequencial).padStart(4, '0') : '',
   };
 
   return parseTokens(convention, tokens);
@@ -81,10 +95,9 @@ export function resolveOutputPath(
   date: string,
   edicaoId: string,
   tipo: 'simples' | 'certificada',
-  parte?: number,
-  sequencial?: number
+  options: NamingOptions = {}
 ): string {
-  const fileName = generateFileName(convention, date, edicaoId, tipo, parte, sequencial);
+  const fileName = generateFileName(convention, date, edicaoId, tipo, options);
   return path.join(downloadFolder, fileName);
 }
 
@@ -94,13 +107,14 @@ export function validateConvention(convention: string): {
   preview: string;
 } {
   const testTokens: NamingTokens = {
-    date: '2026-12-08',
-    dateBr: '08-12-2026',
+    date: '2026-11-13',
+    dateBr: '13-11-2026',
     year: '2026',
-    month: '12',
-    day: '08',
+    month: '11',
+    day: '13',
     id: '118748',
     tipo: 'SIMPLES',
+    extra: '',
     parte: 'p1',
     municipio: 'MACEIO',
     sequencial: '0001',
@@ -109,21 +123,16 @@ export function validateConvention(convention: string): {
   try {
     const preview = parseTokens(convention, testTokens);
 
-    // Verificar se tem pelo menos data e ID
-    const hasDate = convention.includes('{date}') || convention.includes('{year}');
-    const hasId = convention.includes('{id}');
+    const hasFullDate = convention.includes('{date}') || convention.includes('{dateBr}');
+    const hasParts =
+      convention.includes('{day}') &&
+      convention.includes('{month}') &&
+      convention.includes('{year}');
 
-    if (!hasDate) {
+    if (!hasFullDate && !hasParts) {
       return {
         valid: false,
-        error: 'Convenção deve conter pelo menos {date} ou {year}/{month}/{day}',
-        preview,
-      };
-    }
-    if (!hasId) {
-      return {
-        valid: false,
-        error: 'Convenção deve conter {id} para identificar a edição',
+        error: 'A convenção precisa conter {date}, {dateBr} ou {day}+{month}+{year}',
         preview,
       };
     }
@@ -136,15 +145,12 @@ export function validateConvention(convention: string): {
 
 export function getAvailableTokens(): NamingToken[] {
   return [
-    { token: '{date}', description: 'Data completa (YYYY-MM-DD)', example: '2026-12-08' },
-    {
-      token: '{dateBr}',
-      description: 'Data formato brasileiro (DD-MM-YYYY)',
-      example: '08-12-2026',
-    },
+    { token: '{day}', description: 'Dia (DD)', example: '13' },
+    { token: '{month}', description: 'Mês (MM)', example: '11' },
     { token: '{year}', description: 'Ano (YYYY)', example: '2026' },
-    { token: '{month}', description: 'Mês (MM)', example: '12' },
-    { token: '{day}', description: 'Dia (DD)', example: '08' },
+    { token: '{extra}', description: 'Sufixo da edição extra do dia', example: '_extraA' },
+    { token: '{date}', description: 'Data completa (YYYY-MM-DD)', example: '2026-11-13' },
+    { token: '{dateBr}', description: 'Data brasileira (DD-MM-YYYY)', example: '13-11-2026' },
     { token: '{id}', description: 'ID da edição', example: '118748' },
     { token: '{tipo}', description: 'Tipo do PDF (SIMPLES/CERTIFICADA)', example: 'SIMPLES' },
     { token: '{parte}', description: 'Número da parte (p1, p2...)', example: 'p1' },

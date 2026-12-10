@@ -8,10 +8,10 @@ let mainWindow: BrowserWindow | null = null;
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1000,
+    width: 420,
     height: 700,
-    minWidth: 900,
-    minHeight: 600,
+    minWidth: 380,
+    minHeight: 560,
     title: 'Diário Municipal Downloader',
     icon: path.join(__dirname, '../../resources/icon.ico'),
     webPreferences: {

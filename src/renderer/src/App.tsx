@@ -6,8 +6,8 @@ import { DateRangePicker } from '@/components/forms/DateRangePicker';
 import { FolderPicker } from '@/components/forms/FolderPicker';
 import { NamingConventionEditor } from '@/components/forms/NamingConventionEditor';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Toaster } from '@/components/ui/toaster';
 import { useConfig } from '@/hooks/useConfig';
@@ -27,8 +26,28 @@ import type { NamingToken, ValidationResult } from '@/types';
 import { cn } from '@/utils/cn';
 import { firstDayOfCurrentMonth, today } from '@/utils/date';
 import { validateDateRange } from '@/utils/validation';
-import { AlertCircle, Calendar, Download, FolderOpen, Info, Settings, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Calendar,
+  Download,
+  FolderOpen,
+  Info,
+  PanelRightClose,
+  PanelRightOpen,
+  Settings,
+  X,
+} from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+
+const DEFAULT_CONVENTION = 'Diario Oficial {day}_{month}_{year}{extra}.pdf';
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      {children}
+    </h2>
+  );
+}
 
 export default function App() {
   const { config, loading: configLoading, updateConfig } = useConfig();
@@ -36,14 +55,12 @@ export default function App() {
   const { downloading, progress, report, error, startDownload, cancelDownload, clearReport } =
     useDownload();
 
-  // Local state
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Estado do formulário
+  const [expanded, setExpanded] = useState(false);
   const [startDate, setStartDate] = useState(firstDayOfCurrentMonth());
   const [endDate, setEndDate] = useState(today());
   const [downloadFolder, setDownloadFolder] = useState('');
-  const [namingConvention, setNamingConvention] = useState(
-    'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf'
-  );
+  const [namingConvention, setNamingConvention] = useState(DEFAULT_CONVENTION);
   const [downloadSimples, setDownloadSimples] = useState(true);
   const [downloadCertificada, setDownloadCertificada] = useState(false);
   const [maxConcurrentDownloads, setMaxConcurrentDownloads] = useState(3);
@@ -54,11 +71,11 @@ export default function App() {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showReport, setShowReport] = useState(false);
 
-  // Load config on mount
+  // Carrega a configuração salva
   useEffect(() => {
     if (config && !configLoading) {
       setDownloadFolder(config.downloadFolder || '');
-      setNamingConvention(config.namingConvention || 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf');
+      setNamingConvention(config.namingConvention || DEFAULT_CONVENTION);
       setDownloadSimples(config.downloadSimples ?? true);
       setDownloadCertificada(config.downloadCertificada ?? false);
       setMaxConcurrentDownloads(config.maxConcurrentDownloads ?? 3);
@@ -67,12 +84,12 @@ export default function App() {
     }
   }, [config, configLoading]);
 
-  // Load tokens
+  // Tokens da convenção
   useEffect(() => {
     window.electronAPI?.naming.getTokens().then(setTokens).catch(console.error);
   }, []);
 
-  // Validate convention on change
+  // Valida a convenção quando ela muda
   useEffect(() => {
     let cancelled = false;
 
@@ -92,11 +109,23 @@ export default function App() {
     };
   }, [namingConvention]);
 
-  // Sync config changes
+  const applyExpanded = useCallback(async (next: boolean) => {
+    setExpanded(next);
+    try {
+      await window.electronAPI?.window.setExpanded(next);
+    } catch (err) {
+      console.error('Erro ao redimensionar a janela:', err);
+    }
+  }, []);
+
+  const toggleDownloads = useCallback(() => {
+    void applyExpanded(!expanded);
+  }, [applyExpanded, expanded]);
+
   const handleConfigChange = useCallback(
     async (key: string, value: unknown) => {
       try {
-        await updateConfig(key as any, value as any);
+        await updateConfig(key as never, value as never);
       } catch (err) {
         console.error(`Erro ao salvar config ${key}:`, err);
       }
@@ -135,6 +164,7 @@ export default function App() {
     }
 
     clearReport();
+    await applyExpanded(true);
 
     await startDownload({
       startDate,
@@ -160,56 +190,44 @@ export default function App() {
     }
   };
 
-  const handleShowReport = () => {
-    if (report) setShowReport(true);
+  const handleShowReport = async () => {
+    if (!report) return;
+    if (!expanded) await applyExpanded(true);
+    setShowReport(true);
   };
 
-  // Overall progress
   const totalProgress =
     progress.length > 0
-      ? Math.round(progress.reduce((sum, p) => sum + p.progress, 0) / progress.length)
+      ? Math.round(progress.reduce((sum, item) => sum + item.progress, 0) / progress.length)
       : 0;
 
-  const completedCount = progress.filter(p => p.status === 'completed').length;
-  const failedCount = progress.filter(p => p.status === 'failed').length;
-  const inProgressCount = progress.filter(p => p.status === 'downloading').length;
+  const completedCount = progress.filter(item => item.status === 'completed').length;
+  const failedCount = progress.filter(item => item.status === 'failed').length;
+  const inProgressCount = progress.filter(item => item.status === 'downloading').length;
 
   if (configLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+        <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen bg-background font-sans antialiased">
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          'flex flex-col w-80 border-r bg-card transition-all duration-200',
-          sidebarOpen ? 'w-80' : 'w-0 overflow-hidden'
-        )}
-      >
-        <div className="flex h-16 items-center justify-between border-b px-4">
-          <h1 className="text-lg font-semibold">Diário Oficial</h1>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSidebarOpen(false)}
-            className="md:hidden"
-            aria-label="Fechar painel"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+    <div className="flex h-screen overflow-hidden bg-background font-sans antialiased">
+      {/* Coluna compacta: formulário */}
+      <div className="flex w-full flex-col bg-card md:w-[380px] md:shrink-0 md:border-r">
+        <header className="flex h-11 items-center gap-2 border-b px-3">
+          <Calendar className="h-4 w-4 text-primary" />
+          <h1 className="truncate text-sm font-semibold">Diário Municipal</h1>
+          <span className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground">
+            Maceió
+          </span>
+        </header>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
-          {/* Datas */}
-          <div className="space-y-4">
-            <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Período
-            </h2>
+        <div className="flex-1 space-y-4 overflow-y-auto p-3">
+          <section className="space-y-2">
+            <SectionLabel>Período</SectionLabel>
             <DateRangePicker
               startDate={startDate}
               endDate={endDate}
@@ -221,160 +239,144 @@ export default function App() {
               minDate="2009-01-01"
               maxDate={today()}
             />
-          </div>
+          </section>
 
-          <Separator />
-
-          {/* Pasta de destino */}
-          <div className="space-y-4">
-            <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Destino
-            </h2>
+          <section className="space-y-2">
+            <SectionLabel>Destino</SectionLabel>
             <FolderPicker
               value={downloadFolder}
               onChange={path => {
                 setDownloadFolder(path);
-                handleConfigChange('downloadFolder', path);
+                void handleConfigChange('downloadFolder', path);
               }}
               disabled={downloading}
             />
-          </div>
+          </section>
 
-          <Separator />
-
-          {/* Tipos de download */}
-          <div className="space-y-4">
-            <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Tipos de Arquivo
-            </h2>
-            <div className="space-y-2">
-              <label className="flex items-center gap-2 cursor-pointer">
+          <section className="space-y-2">
+            <SectionLabel>Tipos de arquivo</SectionLabel>
+            <div className="space-y-1.5">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={downloadSimples}
-                  onChange={e => {
-                    setDownloadSimples(e.target.checked);
-                    handleConfigChange('downloadSimples', e.target.checked);
+                  onChange={event => {
+                    setDownloadSimples(event.target.checked);
+                    void handleConfigChange('downloadSimples', event.target.checked);
                   }}
                   disabled={downloading}
                   className="h-4 w-4 rounded border-input text-primary"
                 />
-                <span className="text-sm">Edição Simples (PDF)</span>
+                Edição Simples (PDF)
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={downloadCertificada}
-                  onChange={e => {
-                    setDownloadCertificada(e.target.checked);
-                    handleConfigChange('downloadCertificada', e.target.checked);
+                  onChange={event => {
+                    setDownloadCertificada(event.target.checked);
+                    void handleConfigChange('downloadCertificada', event.target.checked);
                   }}
                   disabled={downloading}
                   className="h-4 w-4 rounded border-input text-primary"
                 />
-                <span className="text-sm">Versão Certificada (PDF assinado)</span>
+                Versão Certificada
               </label>
             </div>
-          </div>
+          </section>
 
-          <Separator />
-
-          {/* Convenção de nomes */}
-          <div className="space-y-4">
-            <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Nomenclatura
-            </h2>
+          <section className="space-y-2">
+            <SectionLabel>Nomenclatura</SectionLabel>
             <NamingConventionEditor
               value={namingConvention}
               onChange={value => {
                 setNamingConvention(value);
-                handleConfigChange('namingConvention', value);
+                void handleConfigChange('namingConvention', value);
               }}
               tokens={tokens}
               validation={validation}
               disabled={downloading}
             />
-          </div>
+          </section>
 
-          <Separator />
-
-          {/* Configurações avançadas */}
           <Button
             variant="ghost"
             size="sm"
-            className="w-full justify-start"
+            className="w-full justify-start px-0"
             onClick={() => setShowAdvanced(!showAdvanced)}
           >
-            <Settings className={cn('h-4 w-4 mr-2', showAdvanced && 'rotate-180')} />
-            Configurações Avançadas
+            <Settings className={cn('mr-2 h-4 w-4', showAdvanced && 'rotate-180')} />
+            Configurações avançadas
           </Button>
 
           {showAdvanced && (
-            <div className="space-y-4 pt-2 border-t animate-slide-in">
-              <div className="space-y-2">
-                <Label>Downloads Simultâneos</Label>
+            <div className="space-y-3 border-t pt-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Downloads simultâneos</Label>
                 <Select
                   value={String(maxConcurrentDownloads)}
-                  onValueChange={v => {
-                    const val = parseInt(v, 10);
-                    setMaxConcurrentDownloads(val);
-                    handleConfigChange('maxConcurrentDownloads', val);
+                  onValueChange={value => {
+                    const parsed = parseInt(value, 10);
+                    setMaxConcurrentDownloads(parsed);
+                    void handleConfigChange('maxConcurrentDownloads', parsed);
                   }}
                   disabled={downloading}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="h-9 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[1, 2, 3, 4, 5].map(n => (
-                      <SelectItem key={n} value={String(n)}>
-                        {n}
+                    {[1, 2, 3, 4, 5].map(value => (
+                      <SelectItem key={value} value={String(value)}>
+                        {value}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Tentativas de Retry</Label>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Tentativas de retry</Label>
                 <Select
                   value={String(retryAttempts)}
-                  onValueChange={v => {
-                    const val = parseInt(v, 10);
-                    setRetryAttempts(val);
-                    handleConfigChange('retryAttempts', val);
+                  onValueChange={value => {
+                    const parsed = parseInt(value, 10);
+                    setRetryAttempts(parsed);
+                    void handleConfigChange('retryAttempts', parsed);
                   }}
                   disabled={downloading}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="h-9 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[1, 2, 3, 4, 5, 10].map(n => (
-                      <SelectItem key={n} value={String(n)}>
-                        {n}
+                    {[1, 2, 3, 4, 5, 10].map(value => (
+                      <SelectItem key={value} value={String(value)}>
+                        {value}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Delay Base (ms)</Label>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Delay base (ms)</Label>
                 <Select
                   value={String(retryBaseDelayMs)}
-                  onValueChange={v => {
-                    const val = parseInt(v, 10);
-                    setRetryBaseDelayMs(val);
-                    handleConfigChange('retryBaseDelayMs', val);
+                  onValueChange={value => {
+                    const parsed = parseInt(value, 10);
+                    setRetryBaseDelayMs(parsed);
+                    void handleConfigChange('retryBaseDelayMs', parsed);
                   }}
                   disabled={downloading}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="h-9 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[1000, 2000, 3000, 5000, 10000].map(n => (
-                      <SelectItem key={n} value={String(n)}>
-                        {n}ms
+                    {[1000, 2000, 3000, 5000, 10000].map(value => (
+                      <SelectItem key={value} value={String(value)}>
+                        {value}ms
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -384,212 +386,174 @@ export default function App() {
           )}
         </div>
 
-        {/* Ações */}
-        <div className="border-t p-4 space-y-2">
+        <footer className="space-y-2 border-t p-3">
+          {downloading && (
+            <div className="space-y-1">
+              <Progress value={totalProgress} className="h-1.5" />
+              <p className="text-[11px] text-muted-foreground">
+                {completedCount} ok · {inProgressCount} baixando · {failedCount} falhas
+              </p>
+            </div>
+          )}
+
           <Button
             className="w-full"
-            size="lg"
             onClick={handleStartDownload}
             disabled={downloading || !downloadFolder}
             loading={downloading && inProgressCount === 0}
           >
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="mr-2 h-4 w-4" />
             {downloading ? 'Baixando...' : 'Iniciar Download'}
           </Button>
 
           {downloading && (
             <Button className="w-full" variant="outline" onClick={handleCancelDownload}>
-              <X className="h-4 w-4 mr-2" />
+              <X className="mr-2 h-4 w-4" />
               Cancelar
             </Button>
           )}
 
-          {!downloading && report && (
-            <Button className="w-full" variant="secondary" onClick={handleShowReport}>
-              <FolderOpen className="h-4 w-4 mr-2" />
-              Ver Relatório
+          <div className="flex gap-2">
+            {downloadFolder && !downloading && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="shrink-0"
+                onClick={handleOpenFolder}
+                aria-label="Abrir pasta de destino"
+              >
+                <FolderOpen className="h-4 w-4" />
+              </Button>
+            )}
+            <Button variant="secondary" className="flex-1" onClick={toggleDownloads}>
+              {expanded ? (
+                <PanelRightClose className="mr-2 h-4 w-4" />
+              ) : (
+                <PanelRightOpen className="mr-2 h-4 w-4" />
+              )}
+              Downloads
+              {progress.length > 0 && (
+                <Badge variant="outline" className="ml-2 h-5 px-1.5 text-[10px]">
+                  {progress.length}
+                </Badge>
+              )}
             </Button>
-          )}
-
-          {downloadFolder && !downloading && (
-            <Button className="w-full" variant="ghost" onClick={handleOpenFolder}>
-              <FolderOpen className="h-4 w-4 mr-2" />
-              Abrir Pasta
-            </Button>
-          )}
-        </div>
-      </aside>
-
-      {/* Toggle sidebar button (mobile) */}
-      <button
-        className="fixed bottom-4 right-4 z-40 md:hidden rounded-full bg-primary p-3 shadow-lg"
-        onClick={() => setSidebarOpen(true)}
-        aria-label="Abrir configurações"
-      >
-        <Settings className="h-6 w-6 text-primary-foreground" />
-      </button>
-
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Header */}
-        <header className="flex h-16 items-center justify-between border-b px-6">
-          <div className="flex items-center gap-4">
-            <Calendar className="h-6 w-6 text-primary" />
-            <div>
-              <h1 className="text-xl font-semibold">Diário Municipal Downloader</h1>
-              <p className="text-sm text-muted-foreground">
-                Baixe edições do Diário Oficial de Maceió por intervalo de datas
-              </p>
-            </div>
           </div>
-        </header>
 
-        {/* Content */}
-        <div className="flex-1 flex flex-col overflow-hidden p-6">
-          {/* Progress Bar */}
-          {(downloading || report) && (
-            <Card className="mb-4">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-2 rounded-full bg-primary" />
-                    <span className="font-medium">
-                      {downloading ? 'Download em andamento' : 'Download concluído'}
-                    </span>
-                  </div>
-                  <span className="text-sm text-muted-foreground">{totalProgress}%</span>
-                </div>
-                <Progress value={totalProgress} className="h-3" />
-                <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                  <span>✓ {completedCount} concluídos</span>
-                  <span>⟳ {inProgressCount} em andamento</span>
-                  <span>✗ {failedCount} falharam</span>
-                </div>
-              </CardContent>
-            </Card>
+          {!downloading && report && (
+            <Button className="w-full" variant="ghost" onClick={handleShowReport}>
+              <Info className="mr-2 h-4 w-4" />
+              Ver relatório
+            </Button>
           )}
+        </footer>
+      </div>
 
-          {/* Error Alert */}
+      {/* Painel de downloads, exibido quando a janela é expandida */}
+      {expanded && (
+        <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4">
+          <header className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Downloads</h2>
+            <Button variant="ghost" size="sm" onClick={toggleDownloads}>
+              <PanelRightClose className="mr-2 h-4 w-4" />
+              Recolher
+            </Button>
+          </header>
+
+          <div className="flex items-center justify-between rounded-md border bg-card px-3 py-2">
+            <span className="text-xs text-muted-foreground">
+              {downloading ? 'Download em andamento' : report ? 'Download concluído' : 'Aguardando'}
+            </span>
+            <span className="text-xs font-medium">{totalProgress}%</span>
+          </div>
+          <Progress value={totalProgress} className="h-2" />
+
           {error && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
-          {/* Tabs */}
-          <Tabs defaultValue="progress" className="flex-1">
-            <TabsList className="mb-4">
-              <TabsTrigger value="progress">
-                <Download className="h-4 w-4 mr-2" />
-                Progresso
-              </TabsTrigger>
-              <TabsTrigger value="logs">
-                <Info className="h-4 w-4 mr-2" />
-                Logs
-              </TabsTrigger>
+          <Tabs defaultValue="progress" className="flex min-h-0 flex-1 flex-col">
+            <TabsList className="w-fit">
+              <TabsTrigger value="progress">Progresso</TabsTrigger>
+              <TabsTrigger value="logs">Logs</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="progress" className="h-[calc(100%-48px)]">
+            <TabsContent value="progress" className="min-h-0 flex-1">
               <DownloadList items={progress} />
             </TabsContent>
 
-            <TabsContent value="logs" className="h-[calc(100%-48px)]">
+            <TabsContent value="logs" className="min-h-0 flex-1">
               <LogViewer items={progress} />
             </TabsContent>
           </Tabs>
-        </div>
-      </main>
+        </main>
+      )}
 
-      {/* Report Modal */}
+      {/* Relatório */}
       {showReport && report && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-3xl max-h-[80vh] bg-background rounded-lg shadow-xl overflow-hidden animate-slide-in">
-            <div className="flex items-center justify-between border-b p-4">
-              <h2 className="text-lg font-semibold">Relatório de Download</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[80vh] w-full max-w-2xl overflow-hidden rounded-lg bg-background shadow-xl animate-slide-in">
+            <div className="flex items-center justify-between border-b p-3">
+              <h2 className="text-sm font-semibold">Relatório de download</h2>
               <Button variant="ghost" size="icon" onClick={() => setShowReport(false)}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
-            <div className="p-4 overflow-y-auto max-h-[60vh]">
-              <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
-                <div className="p-3 bg-muted rounded">
-                  <p className="text-muted-foreground">Período</p>
-                  <p className="font-mono">
-                    {report.startDate} a {report.endDate}
-                  </p>
+            <div className="max-h-[55vh] overflow-y-auto p-3">
+              <div className="mb-3 grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded bg-muted p-2">
+                  <p className="text-muted-foreground">Sucessos</p>
+                  <p className="text-lg font-semibold">{report.totalDownloaded}</p>
                 </div>
-                <div className="p-3 bg-muted rounded">
-                  <p className="text-muted-foreground">Duração</p>
-                  <p className="font-mono">{(report.durationMs / 1000).toFixed(1)}s</p>
+                <div className="rounded bg-muted p-2">
+                  <p className="text-muted-foreground">Falhas</p>
+                  <p className="text-lg font-semibold">{report.totalFailed}</p>
                 </div>
-                <div className="p-3 bg-green-50 dark:bg-green-900/30 rounded">
-                  <p className="text-green-700 dark:text-green-300">Sucessos</p>
-                  <p className="font-mono text-2xl">{report.totalDownloaded}</p>
-                </div>
-                <div className="p-3 bg-red-50 dark:bg-red-900/30 rounded">
-                  <p className="text-red-700 dark:text-red-300">Falhas</p>
-                  <p className="font-mono text-2xl">{report.totalFailed}</p>
-                </div>
-                <div className="p-3 bg-yellow-50 dark:bg-yellow-900/30 rounded col-span-2">
-                  <p className="text-yellow-700 dark:text-yellow-300">Pulados (já existiam)</p>
-                  <p className="font-mono text-2xl">{report.totalSkipped}</p>
+                <div className="rounded bg-muted p-2">
+                  <p className="text-muted-foreground">Pulados</p>
+                  <p className="text-lg font-semibold">{report.totalSkipped}</p>
                 </div>
               </div>
 
-              <h3 className="font-medium mb-2">Arquivos</h3>
-              <div className="max-h-96 overflow-y-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left p-2">Data</th>
-                      <th className="text-left p-2">Edição</th>
-                      <th className="text-left p-2">Tipo</th>
-                      <th className="text-left p-2">Arquivo</th>
-                      <th className="text-center p-2">Status</th>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="p-1">Data</th>
+                    <th className="p-1">Edição</th>
+                    <th className="p-1">Arquivo</th>
+                    <th className="p-1 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.files.map((file, index) => (
+                    <tr key={`${file.fileName}-${index}`} className="border-b">
+                      <td className="p-1">{file.date}</td>
+                      <td className="p-1 font-mono">{file.edicaoId}</td>
+                      <td className="max-w-[260px] truncate p-1 font-mono" title={file.fileName}>
+                        {file.fileName}
+                      </td>
+                      <td className="p-1 text-center">
+                        {file.status === 'success'
+                          ? 'OK'
+                          : file.status === 'failed'
+                            ? 'ERRO'
+                            : 'PULADO'}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {report.files.map((file, i) => (
-                      <tr key={i} className="border-b">
-                        <td className="p-2">{file.date}</td>
-                        <td className="p-2 font-mono">{file.edicaoId}</td>
-                        <td className="p-2 capitalize">{file.tipo}</td>
-                        <td className="p-2 font-mono text-xs truncate max-w-[200px]">
-                          {file.fileName}
-                        </td>
-                        <td className="p-2 text-center">
-                          <span
-                            className={cn(
-                              'px-2 py-0.5 rounded text-xs font-medium',
-                              file.status === 'success' &&
-                                'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-                              file.status === 'failed' &&
-                                'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-                              file.status === 'skipped' &&
-                                'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'
-                            )}
-                          >
-                            {file.status === 'success'
-                              ? 'OK'
-                              : file.status === 'failed'
-                                ? 'ERRO'
-                                : 'PULADO'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="border-t p-4 flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t p-3">
               <Button variant="outline" onClick={() => setShowReport(false)}>
                 Fechar
               </Button>
               <Button onClick={handleOpenFolder}>
-                <FolderOpen className="h-4 w-4 mr-2" />
-                Abrir Pasta
+                <FolderOpen className="mr-2 h-4 w-4" />
+                Abrir pasta
               </Button>
             </div>
           </div>

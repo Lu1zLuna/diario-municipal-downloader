@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { chromium } from 'playwright';
 import { logger } from '../logger.js';
@@ -36,7 +37,9 @@ async function ensureChromiumInstalled(): Promise<void> {
 
   logger.info('Chromium do Playwright ausente — instalando (primeira execução)...');
 
-  const cliPath = require.resolve('playwright/cli');
+  // `playwright/cli` não está nos "exports" do pacote; resolvemos pelo package.json.
+  const cliPath = path.join(path.dirname(require.resolve('playwright/package.json')), 'cli.js');
+
   await new Promise<void>((resolve, reject) => {
     const child = execFile(
       process.execPath,

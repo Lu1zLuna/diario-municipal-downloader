@@ -141,15 +141,16 @@ sequenceDiagram
 ### 6.2 Convenção de Nomes
 
 ```
-Padrão: DO_{MUNICIPIO}_{YYYY-MM-DD}_EDICAO_{id}_{tipo}.pdf
+Padrão: Diario Oficial {day}_{month}_{year}{extra}.pdf
 
 Exemplos:
-- DO_MACEIO_2026-12-08_EDICAO_118748_SIMPLES.pdf
-- DO_MACEIO_2026-12-08_EDICAO_118748_CERTIFICADA.pdf
-- DO_MACEIO_2026-12-08_EDICAO_118748_v1p1.pdf (se houver partes)
+- Diario Oficial 13_11_2026.pdf
+- Diario Oficial 13_11_2026_extraA.pdf (segunda edição do dia)
+- Diario Oficial 13_11_2026_extraB.pdf (terceira edição do dia)
+- DO_MACEIO_2026-11-13_EDICAO_118748_CERTIFICADA.pdf (com {tipo} na convenção)
 ```
 
-Configurável via UI (tokens disponíveis: `{date}`, `{id}`, `{tipo}`, `{parte}`, `{municipio}`, `{sequencial}`).
+Configurável via UI (tokens disponíveis: `{day}`, `{month}`, `{year}`, `{extra}`, `{date}`, `{dateBr}`, `{id}`, `{tipo}`, `{parte}`, `{municipio}`, `{sequencial}`).
 
 ## 7. Estrutura de Pastas
 
