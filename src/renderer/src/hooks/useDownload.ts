@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DownloadParams, DownloadProgress, DownloadReport } from '../types';
 
 interface UseDownloadReturn {
@@ -16,7 +16,7 @@ export function useDownload(): UseDownloadReturn {
   const [progress, setProgress] = useState<DownloadProgress[]>([]);
   const [report, setReport] = useState<DownloadReport | null>(null);
   const [error, setError] = useState<string | null>(null);
-  
+
   const progressMapRef = useRef<Map<string, DownloadProgress>>(new Map());
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
@@ -48,7 +48,7 @@ export function useDownload(): UseDownloadReturn {
 
     try {
       const result = await window.electronAPI.download.start(params);
-      
+
       if (result.success && result.report) {
         setReport(result.report);
       } else {
@@ -63,7 +63,7 @@ export function useDownload(): UseDownloadReturn {
 
   const cancelDownload = useCallback(async () => {
     if (!window.electronAPI) return;
-    
+
     try {
       await window.electronAPI.download.cancel();
     } catch (err) {

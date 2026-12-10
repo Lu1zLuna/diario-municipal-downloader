@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-/// <reference types="electron" />
+
+import type { ElectronAPI } from '../../preload/index';
 
 interface ImportMetaEnv {
   readonly NODE_ENV: 'development' | 'production' | 'test';
@@ -12,6 +13,8 @@ interface ImportMeta {
 
 declare global {
   interface Window {
-    electronAPI: import('../../preload/index').ElectronAPI;
+    electronAPI: ElectronAPI;
   }
 }
+
+export {};

@@ -1,16 +1,17 @@
-import pLimit from 'p-limit';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import pLimit from 'p-limit';
 import { logger } from '../logger.js';
-import { generateFileName, resolveOutputPath } from './file-namer.js';
-import { downloadWithRetry, RetryOptions } from './retry.js';
-import type { 
-  EdicaoDia, 
-  DownloadTask, 
-  DownloadProgress, 
+import type {
+  DownloadProgress,
   DownloadReport,
-  ScraperOptions 
+  DownloadTask,
+  EdicaoDia,
+  ScraperOptions,
 } from '../scraper/types.js';
+import { resolveOutputPath } from './file-namer.js';
+import type { RetryOptions } from './retry.js';
+import { downloadWithRetry } from './retry.js';
 
 type ProgressCallback = (progress: DownloadProgress) => void;
 
@@ -54,7 +55,9 @@ export class DownloadManager {
       durationMs: 0,
     };
 
-    logger.info(`Iniciando download de ${tasks.length} arquivos (máx. ${this.options.maxConcurrent} paralelos)`);
+    logger.info(
+      `Iniciando download de ${tasks.length} arquivos (máx. ${this.options.maxConcurrent} paralelos)`
+    );
 
     const results = await Promise.allSettled(
       tasks.map(task => this.limit(() => this.downloadTask(task, report)))
@@ -81,7 +84,9 @@ export class DownloadManager {
     }
 
     report.durationMs = Date.now() - startTime;
-    logger.info(`Download concluído: ${report.totalDownloaded} sucessos, ${report.totalFailed} falhas, ${report.totalSkipped} pulados em ${(report.durationMs / 1000).toFixed(1)}s`);
+    logger.info(
+      `Download concluído: ${report.totalDownloaded} sucessos, ${report.totalFailed} falhas, ${report.totalSkipped} pulados em ${(report.durationMs / 1000).toFixed(1)}s`
+    );
 
     return report;
   }
@@ -185,7 +190,7 @@ export class DownloadManager {
     report: DownloadReport
   ): Promise<DownloadReport['files'][0]> {
     const fileName = path.basename(task.outputPath);
-    
+
     this.emit({
       taskId: task.id,
       fileName,
@@ -243,12 +248,15 @@ export class DownloadManager {
       },
     };
 
+    const downloadStartedAt = Date.now();
+
     const result = await downloadWithRetry(task.url, task.outputPath, {
       ...retryOptions,
       signal: this.abortController?.signal,
       onProgress: (downloaded, total) => {
         const progress = total > 0 ? Math.round((downloaded / total) * 100) : 0;
-        const speed = downloaded / Math.max(1, (Date.now() - startTime) / 1000);
+        const elapsedSeconds = Math.max(1, (Date.now() - downloadStartedAt) / 1000);
+        const speed = downloaded / elapsedSeconds;
         this.emit({
           taskId: task.id,
           fileName,
@@ -260,8 +268,6 @@ export class DownloadManager {
         });
       },
     });
-
-    const startTime = Date.now();
 
     if (result.success) {
       const stats = await fs.stat(task.outputPath);
@@ -285,8 +291,10 @@ export class DownloadManager {
       // Limpar arquivo parcial se houver
       try {
         await fs.unlink(task.outputPath);
-      } catch {}
-      
+      } catch {
+        // Arquivo pode não existir — nada a fazer
+      }
+
       this.emit({
         taskId: task.id,
         fileName,

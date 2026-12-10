@@ -23,14 +23,14 @@ const DEFAULT_OPTIONS: RetryOptions = {
     // Retry em erros de rede, timeout, 5xx
     const networkErrors = ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED'];
     if (networkErrors.some(e => error.message.includes(e))) return true;
-    
+
     // Retry em erros HTTP 5xx, 429
     const statusMatch = error.message.match(/status[:\s]*(\d{3})/i);
     if (statusMatch) {
       const status = parseInt(statusMatch[1], 10);
       if (status >= 500 || status === 429) return true;
     }
-    
+
     return false;
   },
 };
@@ -45,7 +45,7 @@ export async function withRetry<T>(
 ): Promise<RetryResult<T>> {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   let lastError: Error | undefined;
-  
+
   for (let attempt = 1; attempt <= opts.attempts; attempt++) {
     try {
       const data = await operation();
@@ -55,15 +55,15 @@ export async function withRetry<T>(
       return { success: true, data, attempts: attempt };
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
-      
+
       logger.warn(`Tentativa ${attempt}/${opts.attempts} falhou:`, lastError.message);
-      
+
       if (attempt < opts.attempts && opts.shouldRetry?.(lastError)) {
         const delay = Math.min(
           opts.baseDelayMs * Math.pow(2, attempt - 1),
           opts.maxDelayMs ?? 30000
         );
-        
+
         opts.onRetry?.(lastError, attempt);
         logger.info(`Aguardando ${delay}ms antes da próxima tentativa...`);
         await sleep(delay);
@@ -72,25 +72,25 @@ export async function withRetry<T>(
       }
     }
   }
-  
-  return { 
-    success: false, 
-    error: lastError, 
-    attempts: opts.attempts 
+
+  return {
+    success: false,
+    error: lastError,
+    attempts: opts.attempts,
   };
 }
 
 export async function downloadWithRetry(
   url: string,
   outputPath: string,
-  options: RetryOptions & { 
+  options: RetryOptions & {
     onProgress?: (downloaded: number, total: number) => void;
     signal?: AbortSignal;
   } = { attempts: 3, baseDelayMs: 2000 }
 ): Promise<RetryResult<{ bytesDownloaded: number }>> {
-  const fs = await import('node:fs/promises');
+  const fs = await import('node:fs');
   const { default: axios } = await import('axios');
-  
+
   return withRetry(async () => {
     const response = await axios.get(url, {
       responseType: 'stream',
@@ -98,9 +98,9 @@ export async function downloadWithRetry(
       signal: options.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Accept': 'application/pdf,*/*',
+        Accept: 'application/pdf,*/*',
       },
-      onDownloadProgress: (progressEvent) => {
+      onDownloadProgress: progressEvent => {
         if (options.onProgress && progressEvent.total) {
           options.onProgress(progressEvent.loaded, progressEvent.total);
         }
@@ -112,7 +112,7 @@ export async function downloadWithRetry(
     }
 
     // Verificar Content-Type
-    const contentType = response.headers['content-type'] || '';
+    const contentType = String(response.headers['content-type'] ?? '');
     if (!contentType.includes('pdf') && !contentType.includes('octet-stream')) {
       logger.warn(`Content-Type inesperado: ${contentType}`);
     }
@@ -121,7 +121,7 @@ export async function downloadWithRetry(
     response.data.pipe(writer);
 
     return new Promise((resolve, reject) => {
-      writer.on('finish', () => resolve({ bytesDownloaded: response.data.bytesRead || 0 }));
+      writer.on('finish', () => resolve({ bytesDownloaded: Number(response.data.bytesRead) || 0 }));
       writer.on('error', reject);
       response.data.on('error', reject);
     });

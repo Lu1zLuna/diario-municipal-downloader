@@ -1,11 +1,10 @@
 'use client';
 
+import { ExternalLink, FolderOpen } from 'lucide-react';
 import * as React from 'react';
-import { FolderOpen, ExternalLink } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { cn } from '../../utils/cn';
 
 interface FolderPickerProps {
   value: string;
@@ -28,7 +27,7 @@ export function FolderPicker({
 
   const handleSelectFolder = async () => {
     if (!window.electronAPI) return;
-    
+
     try {
       const folderPath = await window.electronAPI.dialog.selectFolder();
       if (folderPath) {
@@ -57,7 +56,7 @@ export function FolderPicker({
           type="text"
           placeholder={placeholder}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={e => onChange(e.target.value)}
           disabled={disabled}
           error={error}
           className="pr-24"
@@ -88,9 +87,7 @@ export function FolderPicker({
         </div>
       </div>
       {value && (
-        <p className="text-xs text-muted-foreground font-mono truncate max-w-[300px]">
-          {value}
-        </p>
+        <p className="text-xs text-muted-foreground font-mono truncate max-w-[300px]">{value}</p>
       )}
     </div>
   );

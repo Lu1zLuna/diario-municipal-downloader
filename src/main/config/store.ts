@@ -1,55 +1,61 @@
 import Store from 'electron-store';
-import { z } from 'zod';
+import type { Config } from '../../shared/types.js';
 
-const ConfigSchema = z.object({
-  downloadFolder: z.string().default(''),
-  namingConvention: z.string().default('DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf'),
-  downloadCertificada: z.boolean().default(false),
-  downloadSimples: z.boolean().default(true),
-  maxConcurrentDownloads: z.number().int().min(1).max(5).default(3),
-  retryAttempts: z.number().int().min(1).max(10).default(3),
-  retryBaseDelayMs: z.number().int().min(100).max(30000).default(2000),
-  theme: z.enum(['light', 'dark', 'system']).default('system'),
-  language: z.string().default('pt-BR'),
-  autoCheckUpdates: z.boolean().default(true),
-});
-
-type Config = z.infer<typeof ConfigSchema>;
+const DEFAULTS: Config = {
+  downloadFolder: '',
+  namingConvention: 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf',
+  downloadCertificada: false,
+  downloadSimples: true,
+  maxConcurrentDownloads: 3,
+  retryAttempts: 3,
+  retryBaseDelayMs: 2000,
+  theme: 'system',
+  language: 'pt-BR',
+  autoCheckUpdates: true,
+};
 
 const store = new Store<Config>({
   name: 'config',
+  defaults: DEFAULTS,
   schema: {
-    downloadFolder: { type: 'string', default: '' },
-    namingConvention: { type: 'string', default: 'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf' },
-    downloadCertificada: { type: 'boolean', default: false },
-    downloadSimples: { type: 'boolean', default: true },
-    maxConcurrentDownloads: { type: 'number', default: 3, minimum: 1, maximum: 5 },
-    retryAttempts: { type: 'number', default: 3, minimum: 1, maximum: 10 },
-    retryBaseDelayMs: { type: 'number', default: 2000, minimum: 100, maximum: 30000 },
-    theme: { type: 'string', default: 'system', enum: ['light', 'dark', 'system'] },
-    language: { type: 'string', default: 'pt-BR' },
-    autoCheckUpdates: { type: 'boolean', default: true },
-  },
-  migrations: {
-    '0.1.0': (store) => {
-      // Migrações futuras
-    },
+    downloadFolder: { type: 'string' },
+    namingConvention: { type: 'string' },
+    downloadCertificada: { type: 'boolean' },
+    downloadSimples: { type: 'boolean' },
+    maxConcurrentDownloads: { type: 'number', minimum: 1, maximum: 5 },
+    retryAttempts: { type: 'number', minimum: 1, maximum: 10 },
+    retryBaseDelayMs: { type: 'number', minimum: 100, maximum: 30000 },
+    theme: { type: 'string', enum: ['light', 'dark', 'system'] },
+    language: { type: 'string' },
+    autoCheckUpdates: { type: 'boolean' },
   },
 });
 
-export const configStore = {
+export interface ConfigStoreApi {
+  get<K extends keyof Config>(key: K): Config[K];
+  set<K extends keyof Config>(key: K, value: Config[K]): void;
+  getAll(): Config;
+  setAll(config: Partial<Config>): void;
+  reset(): void;
+  onDidChange(
+    key: keyof Config,
+    callback: (newValue: Config[keyof Config] | undefined) => void
+  ): () => void;
+}
+
+export const configStore: ConfigStoreApi = {
   get: <K extends keyof Config>(key: K): Config[K] => store.get(key),
   set: <K extends keyof Config>(key: K, value: Config[K]): void => store.set(key, value),
   getAll: (): Config => store.store,
   setAll: (config: Partial<Config>): void => {
-    Object.entries(config).forEach(([key, value]) => {
-      store.set(key as keyof Config, value);
-    });
+    for (const [key, value] of Object.entries(config)) {
+      if (value !== undefined) {
+        store.set(key as keyof Config, value as Config[keyof Config]);
+      }
+    }
   },
   reset: (): void => store.clear(),
-  onDidChange: (key: keyof Config, callback: (newValue: Config[keyof Config]) => void) => {
-    return store.onDidChange(key, callback);
-  },
+  onDidChange: (key, callback): (() => void) => store.onDidChange(key, callback),
 };
 
 export type { Config };

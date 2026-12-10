@@ -1,41 +1,50 @@
 'use client';
 
-import * as React from 'react';
-import { useState, useEffect, useCallback } from 'react';
-import { Toaster } from '@/components/ui/toaster';
 import { DownloadList } from '@/components/download/DownloadList';
 import { LogViewer } from '@/components/download/LogViewer';
 import { DateRangePicker } from '@/components/forms/DateRangePicker';
 import { FolderPicker } from '@/components/forms/FolderPicker';
 import { NamingConventionEditor } from '@/components/forms/NamingConventionEditor';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, AlertCircle, Info, Download, Settings, FolderOpen, Calendar, RefreshCw, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Toaster } from '@/components/ui/toaster';
 import { useConfig } from '@/hooks/useConfig';
 import { useDownload } from '@/hooks/useDownload';
 import { useToast } from '@/hooks/useToast';
 import { useAppStore } from '@/store';
 import type { NamingToken, ValidationResult } from '@/types';
-import { today, firstDayOfCurrentMonth, validateDateRange } from '@/utils/date';
-import { validateConvention } from '@/utils/validation';
+import { cn } from '@/utils/cn';
+import { firstDayOfCurrentMonth, today } from '@/utils/date';
+import { validateDateRange } from '@/utils/validation';
+import { AlertCircle, Calendar, Download, FolderOpen, Info, Settings, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 
 export default function App() {
-  const { config, loading: configLoading, updateConfig, reload: reloadConfig } = useConfig();
+  const { config, loading: configLoading, updateConfig } = useConfig();
   const { toast } = useToast();
-  const { downloading, progress, report, error, startDownload, cancelDownload, clearReport } = useDownload();
+  const { downloading, progress, report, error, startDownload, cancelDownload, clearReport } =
+    useDownload();
   const { sidebarOpen, setSidebarOpen, theme, setTheme } = useAppStore();
 
   // Local state
   const [startDate, setStartDate] = useState(firstDayOfCurrentMonth());
   const [endDate, setEndDate] = useState(today());
   const [downloadFolder, setDownloadFolder] = useState('');
-  const [namingConvention, setNamingConvention] = useState('DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf');
+  const [namingConvention, setNamingConvention] = useState(
+    'DO_MACEIO_{date}_EDICAO_{id}_{tipo}.pdf'
+  );
   const [downloadSimples, setDownloadSimples] = useState(true);
   const [downloadCertificada, setDownloadCertificada] = useState(false);
   const [maxConcurrentDownloads, setMaxConcurrentDownloads] = useState(3);
@@ -67,18 +76,35 @@ export default function App() {
 
   // Validate convention on change
   useEffect(() => {
-    const result = validateConvention(namingConvention);
-    setValidation(result);
+    let cancelled = false;
+
+    async function validate() {
+      if (!window.electronAPI) return;
+      try {
+        const result = await window.electronAPI.naming.validate(namingConvention);
+        if (!cancelled) setValidation(result);
+      } catch (err) {
+        console.error('Erro ao validar convenção:', err);
+      }
+    }
+
+    void validate();
+    return () => {
+      cancelled = true;
+    };
   }, [namingConvention]);
 
   // Sync config changes
-  const handleConfigChange = useCallback(async (key: string, value: unknown) => {
-    try {
-      await updateConfig(key as any, value as any);
-    } catch (err) {
-      console.error(`Erro ao salvar config ${key}:`, err);
-    }
-  }, [updateConfig]);
+  const handleConfigChange = useCallback(
+    async (key: string, value: unknown) => {
+      try {
+        await updateConfig(key as any, value as any);
+      } catch (err) {
+        console.error(`Erro ao salvar config ${key}:`, err);
+      }
+    },
+    [updateConfig]
+  );
 
   const handleStartDownload = async () => {
     const dateValidation = validateDateRange(startDate, endDate);
@@ -88,7 +114,11 @@ export default function App() {
     }
 
     if (!downloadFolder) {
-      toast({ title: 'Pasta não selecionada', description: 'Selecione uma pasta de destino', variant: 'destructive' });
+      toast({
+        title: 'Pasta não selecionada',
+        description: 'Selecione uma pasta de destino',
+        variant: 'destructive',
+      });
       return;
     }
 
@@ -98,12 +128,16 @@ export default function App() {
     }
 
     if (!downloadSimples && !downloadCertificada) {
-      toast({ title: 'Nenhum tipo selecionado', description: 'Selecione pelo menos Simples ou Certificada', variant: 'destructive' });
+      toast({
+        title: 'Nenhum tipo selecionado',
+        description: 'Selecione pelo menos Simples ou Certificada',
+        variant: 'destructive',
+      });
       return;
     }
 
     clearReport();
-    
+
     await startDownload({
       startDate,
       endDate,
@@ -133,9 +167,10 @@ export default function App() {
   };
 
   // Overall progress
-  const totalProgress = progress.length > 0
-    ? Math.round(progress.reduce((sum, p) => sum + p.progress, 0) / progress.length)
-    : 0;
+  const totalProgress =
+    progress.length > 0
+      ? Math.round(progress.reduce((sum, p) => sum + p.progress, 0) / progress.length)
+      : 0;
 
   const completedCount = progress.filter(p => p.status === 'completed').length;
   const failedCount = progress.filter(p => p.status === 'failed').length;
@@ -152,10 +187,12 @@ export default function App() {
   return (
     <div className="flex h-screen bg-background font-sans antialiased">
       {/* Sidebar */}
-      <aside className={cn(
-        'flex flex-col w-80 border-r bg-card transition-all duration-200',
-        sidebarOpen ? 'w-80' : 'w-0 overflow-hidden'
-      )}>
+      <aside
+        className={cn(
+          'flex flex-col w-80 border-r bg-card transition-all duration-200',
+          sidebarOpen ? 'w-80' : 'w-0 overflow-hidden'
+        )}
+      >
         <div className="flex h-16 items-center justify-between border-b px-4">
           <h1 className="text-lg font-semibold">Diário Oficial</h1>
           <Button
@@ -197,7 +234,7 @@ export default function App() {
             </h2>
             <FolderPicker
               value={downloadFolder}
-              onChange={(path) => {
+              onChange={path => {
                 setDownloadFolder(path);
                 handleConfigChange('downloadFolder', path);
               }}
@@ -217,7 +254,7 @@ export default function App() {
                 <input
                   type="checkbox"
                   checked={downloadSimples}
-                  onChange={(e) => {
+                  onChange={e => {
                     setDownloadSimples(e.target.checked);
                     handleConfigChange('downloadSimples', e.target.checked);
                   }}
@@ -230,7 +267,7 @@ export default function App() {
                 <input
                   type="checkbox"
                   checked={downloadCertificada}
-                  onChange={(e) => {
+                  onChange={e => {
                     setDownloadCertificada(e.target.checked);
                     handleConfigChange('downloadCertificada', e.target.checked);
                   }}
@@ -251,7 +288,7 @@ export default function App() {
             </h2>
             <NamingConventionEditor
               value={namingConvention}
-              onChange={(value) => {
+              onChange={value => {
                 setNamingConvention(value);
                 handleConfigChange('namingConvention', value);
               }}
@@ -278,47 +315,71 @@ export default function App() {
             <div className="space-y-4 pt-2 border-t animate-slide-in">
               <div className="space-y-2">
                 <Label>Downloads Simultâneos</Label>
-                <Select value={String(maxConcurrentDownloads)} onValueChange={(v) => {
-                  const val = parseInt(v, 10);
-                  setMaxConcurrentDownloads(val);
-                  handleConfigChange('maxConcurrentDownloads', val);
-                }} disabled={downloading}>
+                <Select
+                  value={String(maxConcurrentDownloads)}
+                  onValueChange={v => {
+                    const val = parseInt(v, 10);
+                    setMaxConcurrentDownloads(val);
+                    handleConfigChange('maxConcurrentDownloads', val);
+                  }}
+                  disabled={downloading}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {[1, 2, 3, 4, 5].map(n => (
-                      <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                      <SelectItem key={n} value={String(n)}>
+                        {n}
+                      </SelectItem>
                     ))}
                   </SelectContent>
-                  <SelectTrigger className="w-full" />
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Tentativas de Retry</Label>
-                <Select value={String(retryAttempts)} onValueChange={(v) => {
-                  const val = parseInt(v, 10);
-                  setRetryAttempts(val);
-                  handleConfigChange('retryAttempts', val);
-                }} disabled={downloading}>
+                <Select
+                  value={String(retryAttempts)}
+                  onValueChange={v => {
+                    const val = parseInt(v, 10);
+                    setRetryAttempts(val);
+                    handleConfigChange('retryAttempts', val);
+                  }}
+                  disabled={downloading}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {[1, 2, 3, 4, 5, 10].map(n => (
-                      <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                      <SelectItem key={n} value={String(n)}>
+                        {n}
+                      </SelectItem>
                     ))}
                   </SelectContent>
-                  <SelectTrigger className="w-full" />
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label>Delay Base (ms)</Label>
-                <Select value={String(retryBaseDelayMs)} onValueChange={(v) => {
-                  const val = parseInt(v, 10);
-                  setRetryBaseDelayMs(val);
-                  handleConfigChange('retryBaseDelayMs', val);
-                }} disabled={downloading}>
+                <Select
+                  value={String(retryBaseDelayMs)}
+                  onValueChange={v => {
+                    const val = parseInt(v, 10);
+                    setRetryBaseDelayMs(val);
+                    handleConfigChange('retryBaseDelayMs', val);
+                  }}
+                  disabled={downloading}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {[1000, 2000, 3000, 5000, 10000].map(n => (
-                      <SelectItem key={n} value={String(n)}>{n}ms</SelectItem>
+                      <SelectItem key={n} value={String(n)}>
+                        {n}ms
+                      </SelectItem>
                     ))}
                   </SelectContent>
-                  <SelectTrigger className="w-full" />
                 </Select>
               </div>
             </div>
@@ -337,35 +398,23 @@ export default function App() {
             <Download className="h-4 w-4 mr-2" />
             {downloading ? 'Baixando...' : 'Iniciar Download'}
           </Button>
-          
+
           {downloading && (
-            <Button
-              className="w-full"
-              variant="outline"
-              onClick={handleCancelDownload}
-            >
+            <Button className="w-full" variant="outline" onClick={handleCancelDownload}>
               <X className="h-4 w-4 mr-2" />
               Cancelar
             </Button>
           )}
 
           {!downloading && report && (
-            <Button
-              className="w-full"
-              variant="secondary"
-              onClick={handleShowReport}
-            >
+            <Button className="w-full" variant="secondary" onClick={handleShowReport}>
               <FolderOpen className="h-4 w-4 mr-2" />
               Ver Relatório
             </Button>
           )}
 
           {downloadFolder && !downloading && (
-            <Button
-              className="w-full"
-              variant="ghost"
-              onClick={handleOpenFolder}
-            >
+            <Button className="w-full" variant="ghost" onClick={handleOpenFolder}>
               <FolderOpen className="h-4 w-4 mr-2" />
               Abrir Pasta
             </Button>
@@ -396,7 +445,11 @@ export default function App() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            >
               {theme === 'dark' ? <Info className="h-5 w-5" /> : <Info className="h-5 w-5" />}
             </Button>
           </div>
@@ -473,7 +526,9 @@ export default function App() {
               <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
                 <div className="p-3 bg-muted rounded">
                   <p className="text-muted-foreground">Período</p>
-                  <p className="font-mono">{report.startDate} a {report.endDate}</p>
+                  <p className="font-mono">
+                    {report.startDate} a {report.endDate}
+                  </p>
                 </div>
                 <div className="p-3 bg-muted rounded">
                   <p className="text-muted-foreground">Duração</p>
@@ -511,15 +566,26 @@ export default function App() {
                         <td className="p-2">{file.date}</td>
                         <td className="p-2 font-mono">{file.edicaoId}</td>
                         <td className="p-2 capitalize">{file.tipo}</td>
-                        <td className="p-2 font-mono text-xs truncate max-w-[200px]">{file.fileName}</td>
+                        <td className="p-2 font-mono text-xs truncate max-w-[200px]">
+                          {file.fileName}
+                        </td>
                         <td className="p-2 text-center">
-                          <span className={cn(
-                            'px-2 py-0.5 rounded text-xs font-medium',
-                            file.status === 'success' && 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
-                            file.status === 'failed' && 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-                            file.status === 'skipped' && 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'
-                          )}>
-                            {file.status === 'success' ? 'OK' : file.status === 'failed' ? 'ERRO' : 'PULADO'}
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded text-xs font-medium',
+                              file.status === 'success' &&
+                                'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
+                              file.status === 'failed' &&
+                                'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+                              file.status === 'skipped' &&
+                                'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300'
+                            )}
+                          >
+                            {file.status === 'success'
+                              ? 'OK'
+                              : file.status === 'failed'
+                                ? 'ERRO'
+                                : 'PULADO'}
                           </span>
                         </td>
                       </tr>
@@ -529,7 +595,9 @@ export default function App() {
               </div>
             </div>
             <div className="border-t p-4 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowReport(false)}>Fechar</Button>
+              <Button variant="outline" onClick={() => setShowReport(false)}>
+                Fechar
+              </Button>
               <Button onClick={handleOpenFolder}>
                 <FolderOpen className="h-4 w-4 mr-2" />
                 Abrir Pasta

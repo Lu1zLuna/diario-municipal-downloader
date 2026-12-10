@@ -1,4 +1,13 @@
-import { format, parseISO, startOfMonth, endOfMonth, addMonths, isBefore, isAfter, isEqual } from 'date-fns';
+import {
+  addMonths,
+  endOfMonth,
+  format,
+  isAfter,
+  isBefore,
+  isEqual,
+  parseISO,
+  startOfMonth,
+} from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export function toISODate(date: Date): string {
@@ -21,7 +30,9 @@ export function addMonthsToDate(date: Date, months: number): Date {
 }
 
 export function isDateInRange(date: Date, start: Date, end: Date): boolean {
-  return (isEqual(date, start) || isAfter(date, start)) && (isEqual(date, end) || isBefore(date, end));
+  return (
+    (isEqual(date, start) || isAfter(date, start)) && (isEqual(date, end) || isBefore(date, end))
+  );
 }
 
 export function formatMonthYear(date: Date): string {
@@ -36,12 +47,12 @@ export function getMonthsBetween(start: Date, end: Date): Date[] {
   const months: Date[] = [];
   let current = startOfMonth(start);
   const endMonth = startOfMonth(end);
-  
+
   while (isBefore(current, endMonth) || isEqual(current, endMonth)) {
     months.push(current);
     current = addMonths(current, 1);
   }
-  
+
   return months;
 }
 

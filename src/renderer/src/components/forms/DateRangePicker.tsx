@@ -1,14 +1,14 @@
 'use client';
 
-import * as React from 'react';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import * as React from 'react';
+import { cn } from '../../utils/cn';
+import { fromISODate, toISODate } from '../../utils/date';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { cn } from '../../utils/cn';
-import { toISODate, fromISODate } from '../../utils/date';
 
 interface DateRangePickerProps {
   startDate: string;
@@ -31,7 +31,9 @@ export function DateRangePicker({
   const [focusedInput, setFocusedInput] = React.useState<'start' | 'end'>('start');
   const [previewStart, setPreviewStart] = React.useState(startDate);
   const [previewEnd, setPreviewEnd] = React.useState(endDate);
-  const [currentMonth, setCurrentMonth] = React.useState(() => fromISODate(startDate || new Date().toISOString().split('T')[0]));
+  const [currentMonth, setCurrentMonth] = React.useState(() =>
+    fromISODate(startDate || new Date().toISOString().split('T')[0])
+  );
 
   const today = toISODate(new Date());
   const min = minDate || '2009-01-01';
@@ -39,7 +41,7 @@ export function DateRangePicker({
 
   const handleDayClick = (day: Date) => {
     const iso = toISODate(day);
-    
+
     if (focusedInput === 'start') {
       if (iso > previewEnd) {
         setPreviewStart(iso);
@@ -61,16 +63,6 @@ export function DateRangePicker({
     }
   };
 
-  const handleInputChange = (field: 'start' | 'end', value: string) => {
-    if (field === 'start') {
-      setPreviewStart(value);
-      if (value > previewEnd) setPreviewEnd(value);
-    } else {
-      setPreviewEnd(value);
-      if (value < previewStart) setPreviewStart(value);
-    }
-  };
-
   const handleBlur = () => {
     onChange(previewStart, previewEnd);
   };
@@ -80,24 +72,26 @@ export function DateRangePicker({
     const end = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
     const days: Date[] = [];
     const firstDay = start.getDay();
-    
+
     // Dias do mês anterior
     const prevMonthEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 0);
     for (let i = firstDay - 1; i >= 0; i--) {
-      days.push(new Date(prevMonthEnd.getFullYear(), prevMonthEnd.getMonth(), prevMonthEnd.getDate() - i));
+      days.push(
+        new Date(prevMonthEnd.getFullYear(), prevMonthEnd.getMonth(), prevMonthEnd.getDate() - i)
+      );
     }
-    
+
     // Dias do mês atual
     for (let i = 1; i <= end.getDate(); i++) {
       days.push(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), i));
     }
-    
+
     // Dias do próximo mês para completar a grade
     const lastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDay();
     for (let i = 1; i <= 6 - lastDay; i++) {
       days.push(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, i));
     }
-    
+
     return days;
   }, [currentMonth]);
 
@@ -127,9 +121,14 @@ export function DateRangePicker({
               type="text"
               placeholder="DD/MM/AAAA"
               value={format(fromISODate(previewStart), 'dd/MM/yyyy', { locale: ptBR })}
-              onClick={() => { setFocusedInput('start'); setOpen(true); }}
-              onFocus={() => { setFocusedInput('start'); setOpen(true); }}
-              onChange={(e) => handleInputChange('start', toISODate(parseISO(e.target.value))) || '')}
+              onClick={() => {
+                setFocusedInput('start');
+                setOpen(true);
+              }}
+              onFocus={() => {
+                setFocusedInput('start');
+                setOpen(true);
+              }}
               onBlur={handleBlur}
               disabled={disabled}
               className="pl-10"
@@ -148,9 +147,14 @@ export function DateRangePicker({
               type="text"
               placeholder="DD/MM/AAAA"
               value={format(fromISODate(previewEnd), 'dd/MM/yyyy', { locale: ptBR })}
-              onClick={() => { setFocusedInput('end'); setOpen(true); }}
-              onFocus={() => { setFocusedInput('end'); setOpen(true); }}
-              onChange={(e) => handleInputChange('end', toISODate(parseISO(e.target.value))) || '')}
+              onClick={() => {
+                setFocusedInput('end');
+                setOpen(true);
+              }}
+              onFocus={() => {
+                setFocusedInput('end');
+                setOpen(true);
+              }}
               onBlur={handleBlur}
               disabled={disabled}
               className="pl-10"
@@ -166,8 +170,12 @@ export function DateRangePicker({
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-              disabled={toISODate(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)) <= min}
+              onClick={() =>
+                setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+              }
+              disabled={
+                toISODate(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)) <= min
+              }
               aria-label="Mês anterior"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -178,8 +186,13 @@ export function DateRangePicker({
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-              disabled={toISODate(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0)) >= max}
+              onClick={() =>
+                setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+              }
+              disabled={
+                toISODate(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0)) >=
+                max
+              }
               aria-label="Próximo mês"
             >
               <ChevronRight className="h-4 w-4" />
@@ -187,7 +200,9 @@ export function DateRangePicker({
           </div>
 
           <div className="grid grid-cols-7 gap-0.5 text-center text-xs font-medium text-muted-foreground mb-1">
-            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => <div key={d}>{d}</div>)}
+            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => (
+              <div key={d}>{d}</div>
+            ))}
           </div>
 
           <div className="grid grid-cols-7 gap-0.5">
@@ -214,7 +229,7 @@ export function DateRangePicker({
                     end && 'rounded-r-full',
                     (start || end) && 'bg-primary text-primary-foreground',
                     (focusedInput === 'start' && previewStart === toISODate(day)) ||
-                    (focusedInput === 'end' && previewEnd === toISODate(day))
+                      (focusedInput === 'end' && previewEnd === toISODate(day))
                       ? 'ring-2 ring-primary ring-offset-2'
                       : ''
                   )}
@@ -232,7 +247,13 @@ export function DateRangePicker({
             <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button size="sm" onClick={() => { onChange(previewStart, previewEnd); setOpen(false); }}>
+            <Button
+              size="sm"
+              onClick={() => {
+                onChange(previewStart, previewEnd);
+                setOpen(false);
+              }}
+            >
               Confirmar
             </Button>
           </div>

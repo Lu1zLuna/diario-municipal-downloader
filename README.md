@@ -151,23 +151,23 @@ Isso inicia:
 ### Build para produção
 
 ```bash
-# Compilar TypeScript e gerar assets
+# Compilar TypeScript e gerar assets (dist/)
 pnpm build
 
-# Empacotar (diretório, sem instalador)
-pnpm pack
+# Empacotar o app sem instalador (release/win-unpacked)
+pnpm pack:dir
 
-# Gerar instalador Windows (.exe)
+# Gerar instalador Windows (.exe) + portátil
 pnpm dist:win
 ```
 
 ### Testes
 
 ```bash
-# Testes unitários
+# Testes unitários (Vitest)
 pnpm test
 
-# Testes E2E
+# Testes E2E (Playwright)
 pnpm test:e2e
 ```
 
@@ -183,11 +183,27 @@ pnpm lint:fix
 # Formatar código
 pnpm format
 
-# Verificar formatação
-pnpm format --check
+# Verificar formatação (usado no CI)
+pnpm format:check
 
 # TypeScript check
 pnpm typecheck
+```
+
+### Checks executados no CI
+
+Todo push/PR em `main` ou `develop` roda:
+
+| Job | O que faz |
+| --- | --- |
+| `quality` | `pnpm lint`, `pnpm typecheck`, `pnpm format:check` |
+| `test` | `pnpm test` |
+| `build` | `pnpm build` em Ubuntu e Windows |
+
+Para rodar tudo localmente antes de enviar:
+
+```bash
+pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm build
 ```
 
 ## Estrutura do Projeto
@@ -197,9 +213,9 @@ diario-municipal-downloader/
 ├── .github/
 │   ├── workflows/          # CI/CD (GitHub Actions)
 │   └── dependabot.yml
-├── build/                  # Configuração electron-builder
 ├── docs/                   # Documentação
-├── resources/              # Ícones, licença, NSIS scripts
+├── resources/              # Ícones, licença, header do instalador
+├── scripts/                # Scripts auxiliares (postinstall)
 ├── src/
 │   ├── main/               # Processo principal (Node.js)
 │   │   ├── index.ts        # Entry point Electron
@@ -209,12 +225,13 @@ diario-municipal-downloader/
 │   │   ├── downloader/     # Download + renomeação
 │   │   └── ipc-handlers.ts # Comunicação IPC
 │   ├── preload/            # Bridge segura (contextBridge)
+│   ├── shared/             # Tipos compartilhados entre processos
 │   └── renderer/           # Interface (React + Vite)
 │       ├── src/
 │       │   ├── components/ # UI components
 │       │   ├── hooks/      # Custom hooks
 │       │   ├── store/      # Zustand state
-│       │   ├── types/      # TypeScript types
+│       │   ├── types/      # Reexporta tipos compartilhados
 │       │   └── utils/      # Utilitários
 ├── package.json
 ├── tsconfig*.json

@@ -1,10 +1,8 @@
-import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import * as path from 'node:path';
-import * as fs from 'node:fs';
 import { setupIpcHandlers } from './ipc-handlers.js';
 import { logger } from './logger.js';
-import { configStore } from './config/store.js';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -49,17 +47,17 @@ function setupAutoUpdater(): void {
   autoUpdater.logger = logger;
   autoUpdater.checkForUpdatesAndNotify();
 
-  autoUpdater.on('update-available', (info) => {
+  autoUpdater.on('update-available', info => {
     logger.info('Atualização disponível:', info.version);
     mainWindow?.webContents.send('update-available', info);
   });
 
-  autoUpdater.on('update-downloaded', (info) => {
+  autoUpdater.on('update-downloaded', info => {
     logger.info('Atualização baixada:', info.version);
     mainWindow?.webContents.send('update-downloaded', info);
   });
 
-  autoUpdater.on('error', (err) => {
+  autoUpdater.on('error', err => {
     logger.error('Erro no auto-updater:', err);
   });
 }
@@ -77,14 +75,14 @@ app.on('window-all-closed', () => {
 });
 
 // Configurar handlers IPC
-setupIpcHandlers(ipcMain, dialog, shell, logger, configStore);
+setupIpcHandlers();
 
 // Tratamento de erros não capturados
-process.on('uncaughtException', (error) => {
+process.on('uncaughtException', error => {
   logger.error('Uncaught Exception:', error);
 });
 
-process.on('unhandledRejection', (reason) => {
+process.on('unhandledRejection', reason => {
   logger.error('Unhandled Rejection:', reason);
 });
 

@@ -1,12 +1,11 @@
 'use client';
 
-import * as React from 'react';
-import { FileText, Download, XCircle, CheckCircle, AlertCircle, Clock, SkipForward } from 'lucide-react';
-import { Progress } from '../ui/progress';
-import { Badge } from '../ui/badge';
-import { cn } from '../../utils/cn';
-import { formatBytes, formatSpeed, getStatusLabel, getStatusColor, getStatusBgColor } from '../../utils/format';
+import { AlertCircle, CheckCircle, Clock, Download, FileText, SkipForward } from 'lucide-react';
 import type { DownloadProgress } from '../../types';
+import { cn } from '../../utils/cn';
+import { formatBytes, formatSpeed, getStatusBgColor, getStatusLabel } from '../../utils/format';
+import { Badge } from '../ui/badge';
+import { Progress } from '../ui/progress';
 
 interface DownloadListProps {
   items: DownloadProgress[];
@@ -56,16 +55,25 @@ export function DownloadList({ items, maxHeight = 400 }: DownloadListProps) {
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => {
+            {items.map(item => {
               const Icon = statusIcons[item.status];
               const statusColor = statusColors[item.status];
-              
+
               return (
                 <tr key={item.taskId} className="border-b transition-colors hover:bg-muted/30">
                   <td className="p-2">
-                    <div className={cn('flex items-center gap-2', getStatusBgColor(item.status), 'rounded px-2 py-1')}>
+                    <div
+                      className={cn(
+                        'flex items-center gap-2',
+                        getStatusBgColor(item.status),
+                        'rounded px-2 py-1'
+                      )}
+                    >
                       <Icon className={cn('h-4 w-4', statusColor)} aria-hidden="true" />
-                      <Badge variant="outline" className={cn('text-xs', statusColor.replace('text-', 'border-'))}>
+                      <Badge
+                        variant="outline"
+                        className={cn('text-xs', statusColor.replace('text-', 'border-'))}
+                      >
                         {getStatusLabel(item.status)}
                       </Badge>
                     </div>
@@ -88,8 +96,8 @@ export function DownloadList({ items, maxHeight = 400 }: DownloadListProps) {
                     {item.status === 'downloading' && item.totalBytes > 0
                       ? `${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)} (${formatSpeed(item.speed)})`
                       : item.status === 'completed'
-                      ? formatBytes(item.totalBytes || item.downloadedBytes)
-                      : '—'}
+                        ? formatBytes(item.totalBytes || item.downloadedBytes)
+                        : '—'}
                   </td>
                 </tr>
               );
@@ -104,9 +112,7 @@ export function DownloadList({ items, maxHeight = 400 }: DownloadListProps) {
             {items.filter(i => i.status === 'failed').length} falharam ·{' '}
             {items.filter(i => i.status === 'skipped').length} pulados
           </span>
-          <span>
-            {items.filter(i => i.status === 'downloading').length} em andamento
-          </span>
+          <span>{items.filter(i => i.status === 'downloading').length} em andamento</span>
         </div>
       </div>
     </div>

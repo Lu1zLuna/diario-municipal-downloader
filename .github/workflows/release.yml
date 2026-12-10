@@ -6,21 +6,26 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (e.g., v1.0.0)'
+        description: 'Versão a publicar (ex.: v0.1.0)'
         required: true
         type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   NODE_VERSION: '20.x'
   PNPM_VERSION: '9.x'
+  HUSKY: '0'
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
 jobs:
   build-and-release:
-    name: Build & Release
+    name: Build & Release (Windows)
     runs-on: windows-latest
     permissions:
       contents: write
-      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,7 +33,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v3
+        uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
 
@@ -37,7 +42,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -45,51 +49,31 @@ jobs:
       - name: Build application
         run: pnpm build
 
-      - name: Determine version
-        id: version
-        run: |
-          if ("${{ github.event_name }}" -eq "release") {
-            $version = "${{ github.event.release.tag_name }}"
-          } else {
-            $version = "${{ github.event.inputs.version }}"
-          }
-          echo "version=$version" >> $env:GITHUB_OUTPUT
-
-      - name: Package for Windows (NSIS)
+      - name: Package installer and portable (Windows)
         run: pnpm dist:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Package for Windows (Portable)
-        run: pnpm pack --win --portable
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-
-      - name: Upload Release Assets
-        uses: softprops/action-gh-release@v1
+      - name: Upload release assets (release event)
         if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.exe
-            dist/*.zip
-          draft: false
-          prerelease: ${{ github.event.release.prerelease }}
+            release/*.exe
+            release/*.blockmap
+          fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create Release (manual)
+      - name: Create release (manual run)
         if: github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.version }}
-          name: Release ${{ steps.version.outputs.version }}
-          draft: false
-          prerelease: false
-          files: |
-            dist/*.exe
-            dist/*.zip
+          tag_name: ${{ github.event.inputs.version }}
+          name: ${{ github.event.inputs.version }}
           generate_release_notes: true
+          files: |
+            release/*.exe
+            release/*.blockmap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

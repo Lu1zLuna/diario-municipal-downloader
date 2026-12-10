@@ -1,12 +1,14 @@
+import type { DownloadProgress } from '../types';
+
 export function formatBytes(bytes: number, decimals = 2): string {
   if (bytes === 0) return '0 B';
-  
+
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  
+
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  
+
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
@@ -45,33 +47,51 @@ export function formatDateTime(date: Date = new Date()): string {
 
 export function getStatusLabel(status: DownloadProgress['status']): string {
   switch (status) {
-    case 'pending': return 'Aguardando';
-    case 'downloading': return 'Baixando';
-    case 'completed': return 'Concluído';
-    case 'failed': return 'Falhou';
-    case 'skipped': return 'Pulado';
-    default: return status;
+    case 'pending':
+      return 'Aguardando';
+    case 'downloading':
+      return 'Baixando';
+    case 'completed':
+      return 'Concluído';
+    case 'failed':
+      return 'Falhou';
+    case 'skipped':
+      return 'Pulado';
+    default:
+      return status;
   }
 }
 
 export function getStatusColor(status: DownloadProgress['status']): string {
   switch (status) {
-    case 'pending': return 'text-muted-foreground';
-    case 'downloading': return 'text-primary';
-    case 'completed': return 'text-green-600 dark:text-green-400';
-    case 'failed': return 'text-red-600 dark:text-red-400';
-    case 'skipped': return 'text-yellow-600 dark:text-yellow-400';
-    default: return 'text-muted-foreground';
+    case 'pending':
+      return 'text-muted-foreground';
+    case 'downloading':
+      return 'text-primary';
+    case 'completed':
+      return 'text-green-600 dark:text-green-400';
+    case 'failed':
+      return 'text-red-600 dark:text-red-400';
+    case 'skipped':
+      return 'text-yellow-600 dark:text-yellow-400';
+    default:
+      return 'text-muted-foreground';
   }
 }
 
 export function getStatusBgColor(status: DownloadProgress['status']): string {
   switch (status) {
-    case 'pending': return 'bg-muted';
-    case 'downloading': return 'bg-primary/10';
-    case 'completed': return 'bg-green-100 dark:bg-green-900/30';
-    case 'failed': return 'bg-red-100 dark:bg-red-900/30';
-    case 'skipped': return 'bg-yellow-100 dark:bg-yellow-900/30';
-    default: return 'bg-muted';
+    case 'pending':
+      return 'bg-muted';
+    case 'downloading':
+      return 'bg-primary/10';
+    case 'completed':
+      return 'bg-green-100 dark:bg-green-900/30';
+    case 'failed':
+      return 'bg-red-100 dark:bg-red-900/30';
+    case 'skipped':
+      return 'bg-yellow-100 dark:bg-yellow-900/30';
+    default:
+      return 'bg-muted';
   }
 }

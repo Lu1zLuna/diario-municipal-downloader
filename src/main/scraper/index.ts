@@ -1,7 +1,7 @@
+import { DownloadManager } from '../downloader/index.js';
 import { logger } from '../logger.js';
 import { scrapeIntervalo } from './calendar.js';
-import { DownloadManager } from '../downloader/index.js';
-import type { EdicaoDia, ScraperOptions, DownloadReport, DownloadProgress } from './types.js';
+import type { DownloadProgress, DownloadReport, ScraperOptions } from './types.js';
 
 type ProgressCallback = (progress: DownloadProgress) => void;
 
@@ -13,7 +13,7 @@ export async function runDownload(
 
   // 1. Scrapear edições disponíveis
   const edicoes = await scrapeIntervalo(options.startDate, options.endDate);
-  
+
   logger.info(`Total de edições encontradas no intervalo: ${edicoes.length}`);
 
   if (edicoes.length === 0) {
@@ -37,6 +37,6 @@ export async function runDownload(
   return report;
 }
 
-export { scrapeIntervalo } from './calendar.js';
 export { DownloadManager } from '../downloader/index.js';
-export type { EdicaoDia, ScraperOptions, DownloadReport, DownloadProgress } from './types.js';
+export { scrapeIntervalo } from './calendar.js';
+export type { DownloadProgress, DownloadReport, EdicaoDia, ScraperOptions } from './types.js';

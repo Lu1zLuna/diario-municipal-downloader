@@ -1,10 +1,10 @@
-import { ipcMain, dialog, shell } from 'electron';
+import { dialog, ipcMain, shell } from 'electron';
 import { z } from 'zod';
-import { logger } from './logger.js';
 import { configStore, type Config } from './config/store.js';
-import { runDownload, type ScraperOptions, type DownloadProgress, type DownloadReport } from './scraper/index.js';
-import { validateConvention, getAvailableTokens } from './downloader/file-namer.js';
+import { getAvailableTokens, validateConvention } from './downloader/file-namer.js';
+import { logger } from './logger.js';
 import { closeBrowser } from './scraper/calendar.js';
+import { runDownload, type DownloadProgress, type ScraperOptions } from './scraper/index.js';
 
 let downloadAbortController: { abort: () => void } | null = null;
 
@@ -20,14 +20,7 @@ const StartDownloadSchema = z.object({
   retryBaseDelayMs: z.number().int().min(100).max(30000),
 });
 
-export function setupIpcHandlers(
-  ipcMain: Electron.IpcMain,
-  dialog: Electron.Dialog,
-  shell: Electron.Shell,
-  logger: Electron.Log,
-  configStore: ReturnType<typeof import('./config/store.js').configStore>
-): void {
-
+export function setupIpcHandlers(): void {
   // === Config ===
   ipcMain.handle('config:get', async (_event, key: keyof Config) => {
     return configStore.get(key);
@@ -124,7 +117,10 @@ export function setupIpcHandlers(
       return { success: true, report };
     } catch (error) {
       logger.error('Erro no download:', error);
-      return { success: false, error: error instanceof Error ? error.message : 'Erro desconhecido' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Erro desconhecido',
+      };
     } finally {
       downloadAbortController = null;
     }
@@ -144,7 +140,10 @@ export function setupIpcHandlers(
       await shell.openPath(folderPath);
       return { success: true };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Erro ao abrir pasta' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Erro ao abrir pasta',
+      };
     }
   });
 
@@ -153,7 +152,10 @@ export function setupIpcHandlers(
       shell.showItemInFolder(filePath);
       return { success: true };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Erro ao mostrar arquivo' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Erro ao mostrar arquivo',
+      };
     }
   });
 
@@ -162,7 +164,10 @@ export function setupIpcHandlers(
       await shell.openExternal(url);
       return { success: true };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Erro ao abrir URL' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Erro ao abrir URL',
+      };
     }
   });
 
@@ -185,7 +190,10 @@ export function setupIpcHandlers(
       const result = await autoUpdater.checkForUpdates();
       return { success: true, updateInfo: result?.updateInfo };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : 'Erro ao verificar atualizações' };
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Erro ao verificar atualizações',
+      };
     }
   });
 

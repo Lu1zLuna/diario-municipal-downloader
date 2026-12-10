@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Config } from '../types';
 
 export function useConfig() {
@@ -25,7 +25,7 @@ export function useConfig() {
     if (!window.electronAPI) return;
     try {
       await window.electronAPI.config.set(key, value);
-      setConfigState(prev => prev ? { ...prev, [key]: value } : null);
+      setConfigState(prev => (prev ? { ...prev, [key]: value } : null));
     } catch (error) {
       console.error(`Erro ao atualizar config ${key}:`, error);
       throw error;
@@ -36,7 +36,7 @@ export function useConfig() {
     if (!window.electronAPI) return;
     try {
       await window.electronAPI.config.setAll(newConfig);
-      setConfigState(prev => prev ? { ...prev, ...newConfig } : null);
+      setConfigState(prev => (prev ? { ...prev, ...newConfig } : null));
     } catch (error) {
       console.error('Erro ao atualizar config:', error);
       throw error;

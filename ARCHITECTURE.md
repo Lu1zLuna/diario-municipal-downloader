@@ -187,6 +187,8 @@ diario-municipal-downloader/
 │   │   └── logger.ts           # electron-log config
 │   ├── preload/
 │   │   └── index.ts            # contextBridge API
+│   ├── shared/
+│   │   └── types.ts            # Contratos compartilhados (main/preload/renderer)
 │   └── renderer/               # React App (Vite)
 │       ├── index.html
 │       ├── src/
@@ -212,12 +214,12 @@ diario-municipal-downloader/
 │       │   └── styles/
 │       │       └── globals.css # Tailwind imports
 │       └── vite.config.ts
-├── build/                      # Config electron-builder
-│   └── builder-config.js
 ├── tests/
 │   ├── main/                   # Testes unitários main process
 │   ├── renderer/               # Testes componentes React
 │   └── e2e/                    # Testes Playwright (app completo)
+├── scripts/
+│   └── postinstall.mjs         # Instala Chromium do Playwright (pulado no CI)
 ├── .eslintrc.json
 ├── .prettierrc
 ├── tsconfig.json               # Base config
@@ -230,13 +232,14 @@ diario-municipal-downloader/
 
 ## 8. Configuração de Build (electron-builder)
 
+A configuração fica no campo `build` do `package.json` (fonte única de verdade).
+
 ```json
 {
   "appId": "com.luizluna.diario-municipal-downloader",
   "productName": "Diário Municipal Downloader",
-  "copyright": "Copyright © 2025",
   "directories": {
-    "output": "dist",
+    "output": "release",
     "buildResources": "resources"
   },
   "files": [
@@ -257,11 +260,7 @@ diario-municipal-downloader/
     "oneClick": false,
     "perMachine": true,
     "allowToChangeInstallationDirectory": true,
-    "createDesktopShortcut": true,
-    "createStartMenuShortcut": true,
-    "shortcutName": "Diário Municipal Downloader",
-    "installerHeaderIcon": "resources/installer-header.bmp",
-    "license": "resources/license.txt"
+    "shortcutName": "Diário Municipal Downloader"
   },
   "publish": {
     "provider": "github",
@@ -270,6 +269,18 @@ diario-municipal-downloader/
   }
 }
 ```
+
+> **`output` NÃO pode ser `dist`**: é onde o TypeScript/Vite emitem os arquivos da aplicação.
+> O electron-builder limpa o diretório de saída antes de empacotar — com `output: dist`
+> ele apagaria `dist/main/index.js` e o asar sairia vazio. Por isso `output: "release"`.
+
+Saídas do build:
+
+| Comando | Saída |
+| --- | --- |
+| `pnpm build` | `dist/` (main, preload, renderer) |
+| `pnpm pack:dir` | `release/win-unpacked/` (app sem instalador) |
+| `pnpm dist:win` | `release/*.exe` (instalador NSIS + portátil) |
 
 ## 9. Segurança (Electron Security Checklist)
 
@@ -309,26 +320,29 @@ diario-municipal-downloader/
 ```yaml
 # .github/workflows/ci.yml
 jobs:
-  lint-typecheck:
-    runs-on: ubuntu-latest
-    steps: [checkout, setup-node, pnpm install, lint, typecheck]
+  quality:                      # ubuntu-latest
+    steps: [checkout, pnpm setup, install --frozen-lockfile, lint, typecheck, format:check]
 
-  test:
-    runs-on: ubuntu-latest
-    steps: [checkout, setup-node, pnpm install, test]
+  test:                         # ubuntu-latest
+    steps: [checkout, pnpm setup, install --frozen-lockfile, test]
 
-  build:
-    needs: [lint-typecheck, test]
-    runs-on: windows-latest  # Build Windows nativo
-    steps: [checkout, setup-node, pnpm install, build]
-    outputs: artifact paths
-
-  release:
-    needs: build
-    if: github.event_name == 'release'
-    runs-on: windows-latest
-    steps: [download artifacts, publish to GitHub Releases]
+  build:                        # matriz: ubuntu-latest + windows-latest
+    needs: [quality, test]
+    steps: [checkout, pnpm setup, install --frozen-lockfile, build, upload dist/]
 ```
+
+```yaml
+# .github/workflows/release.yml  (dispara em release published ou workflow_dispatch)
+jobs:
+  build-and-release:            # windows-latest
+    steps: [checkout, install, build, dist:win, upload *.exe para a release]
+```
+
+Regras que mantêm o CI estável:
+
+- `pnpm-lock.yaml` **precisa** estar commitado (o CI usa `--frozen-lockfile`).
+- O `postinstall` pula o download do Chromium quando `CI=true`.
+- Nenhum job roda testes E2E, então o CI não depende de navegador.
 
 ## 13. Versionamento e Release
 

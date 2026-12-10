@@ -11,6 +11,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      '@': path.resolve(__dirname, 'src/renderer/src'),
       '@renderer': path.resolve(__dirname, 'src/renderer/src'),
       '@shared': path.resolve(__dirname, 'src/shared'),
     },

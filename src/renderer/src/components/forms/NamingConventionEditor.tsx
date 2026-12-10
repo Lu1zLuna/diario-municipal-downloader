@@ -1,12 +1,11 @@
 'use client';
 
+import { AlertCircle, CheckCircle, Copy, Info } from 'lucide-react';
 import * as React from 'react';
-import { Copy, CheckCircle, AlertCircle, Info } from 'lucide-react';
+import type { NamingToken, ValidationResult } from '../../types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { cn } from '../../utils/cn';
-import type { NamingToken, ValidationResult } from '../../types';
 
 interface NamingConventionEditorProps {
   value: string;
@@ -47,10 +46,10 @@ export function NamingConventionEditor({
     const cursorPos = (document.activeElement as HTMLInputElement)?.selectionStart || value.length;
     const newValue = value.slice(0, cursorPos) + token + value.slice(cursorPos);
     onChange(newValue);
-    
+
     // Focar novamente no input
     setTimeout(() => {
-      const input = document.getElementById('naming-convention-input');
+      const input = document.getElementById('naming-convention-input') as HTMLInputElement | null;
       if (input) {
         input.focus();
         input.setSelectionRange(cursorPos + token.length, cursorPos + token.length);
@@ -98,7 +97,7 @@ export function NamingConventionEditor({
           id="naming-convention-input"
           type="text"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={e => onChange(e.target.value)}
           placeholder={DEFAULT_CONVENTION}
           disabled={disabled}
           error={!isValid}
@@ -113,7 +112,7 @@ export function NamingConventionEditor({
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        {PRESETS.map((preset) => (
+        {PRESETS.map(preset => (
           <Button
             key={preset.value}
             type="button"
@@ -143,7 +142,7 @@ export function NamingConventionEditor({
             Clique em um token para inserir na posição do cursor:
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {tokens.map((token) => (
+            {tokens.map(token => (
               <Button
                 key={token.token}
                 type="button"
@@ -165,7 +164,9 @@ export function NamingConventionEditor({
         <div className="p-3 bg-muted/50 rounded-md border">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-medium text-muted-foreground">Pré-visualização:</span>
-            <span className="text-xs text-muted-foreground">Exemplo para 08/12/2026, edição 118748, tipo SIMPLES</span>
+            <span className="text-xs text-muted-foreground">
+              Exemplo para 08/12/2026, edição 118748, tipo SIMPLES
+            </span>
           </div>
           <code className="font-mono text-sm text-foreground break-all">{preview}</code>
         </div>

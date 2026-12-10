@@ -2,7 +2,7 @@
   "name": "diario-municipal-downloader",
   "version": "0.1.0",
   "description": "Aplicação desktop para baixar edições do Diário Municipal (Maceió e outros municípios)",
-  "author": "Luiz Luna <luizluna@users.noreply.github.com>",
+  "author": "Lu1zLuna <Lu1zLuna@users.noreply.github.com>",
   "license": "MIT",
   "main": "dist/main/index.js",
   "scripts": {
@@ -16,26 +16,28 @@
     "preview": "vite preview",
     "start": "electron .",
     "start:prod": "electron dist/main/index.js",
-    "pack": "electron-builder --dir",
+    "pack:dir": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "lint": "eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,json,css,md}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
-    "postinstall": "playwright install chromium",
+    "playwright:install": "playwright install chromium",
+    "postinstall": "node scripts/postinstall.mjs",
     "prepare": "husky install"
   },
   "dependencies": {
     "axios": "^1.7.2",
     "date-fns": "^3.6.0",
     "electron-log": "^5.1.2",
-    "electron-store": "^10.0.0",
+    "electron-store": "^8.2.0",
     "electron-updater": "^6.1.8",
-    "p-limit": "^6.1.0",
+    "p-limit": "^3.1.0",
     "playwright": "^1.48.0",
     "zod": "^3.23.8"
   },
@@ -48,6 +50,7 @@
     "@radix-ui/react-select": "^2.1.1",
     "@radix-ui/react-separator": "^1.1.0",
     "@radix-ui/react-slot": "^1.1.0",
+    "@radix-ui/react-switch": "^1.1.0",
     "@radix-ui/react-tabs": "^1.1.0",
     "@radix-ui/react-toast": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.1.2",
@@ -64,11 +67,13 @@
     "electron": "^30.0.1",
     "electron-builder": "^24.13.3",
     "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-react-hooks": "^4.6.2",
     "husky": "^9.0.11",
     "lucide-react": "^0.428.0",
     "postcss": "^8.4.39",
     "prettier": "^3.3.3",
+    "prettier-plugin-organize-imports": "^4.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.52.1",
@@ -87,7 +92,7 @@
     "productName": "Diário Municipal Downloader",
     "copyright": "Copyright © 2025",
     "directories": {
-      "output": "dist",
+      "output": "release",
       "buildResources": "resources"
     },
     "files": [
@@ -100,11 +105,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "resources/icon.ico",

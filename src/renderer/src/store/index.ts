@@ -6,15 +6,15 @@ interface AppState {
   // UI State
   sidebarOpen: boolean;
   theme: 'light' | 'dark' | 'system';
-  
+
   // Download State
   downloadProgress: DownloadProgress[];
   downloadReport: DownloadReport | null;
   downloading: boolean;
-  
+
   // Config (synced with electron-store)
   config: Config | null;
-  
+
   // Actions
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
@@ -39,39 +39,43 @@ export const useAppStore = create<AppState>()(
       downloadReport: null,
       downloading: false,
       config: null,
-      
+
       // Actions
       toggleSidebar: () => set(state => ({ sidebarOpen: !state.sidebarOpen })),
-      setSidebarOpen: (open) => set({ sidebarOpen: open }),
-      setTheme: (theme) => set({ theme }),
-      
-      setConfig: (config) => set({ config }),
-      updateConfig: (key, value) => set(state => ({
-        config: state.config ? { ...state.config, [key]: value } : null
-      })),
-      
-      setDownloadProgress: (progress) => set({ downloadProgress: progress }),
-      addDownloadProgress: (progress) => set(state => ({
-        downloadProgress: [...state.downloadProgress, progress]
-      })),
-      updateDownloadProgress: (taskId, updates) => set(state => ({
-        downloadProgress: state.downloadProgress.map(p => 
-          p.taskId === taskId ? { ...p, ...updates } : p
-        )
-      })),
-      
-      setDownloadReport: (report) => set({ downloadReport: report }),
-      setDownloading: (downloading) => set({ downloading }),
-      
-      resetDownloadState: () => set({
-        downloadProgress: [],
-        downloadReport: null,
-        downloading: false,
-      }),
+      setSidebarOpen: open => set({ sidebarOpen: open }),
+      setTheme: theme => set({ theme }),
+
+      setConfig: config => set({ config }),
+      updateConfig: (key, value) =>
+        set(state => ({
+          config: state.config ? { ...state.config, [key]: value } : null,
+        })),
+
+      setDownloadProgress: progress => set({ downloadProgress: progress }),
+      addDownloadProgress: progress =>
+        set(state => ({
+          downloadProgress: [...state.downloadProgress, progress],
+        })),
+      updateDownloadProgress: (taskId, updates) =>
+        set(state => ({
+          downloadProgress: state.downloadProgress.map(p =>
+            p.taskId === taskId ? { ...p, ...updates } : p
+          ),
+        })),
+
+      setDownloadReport: report => set({ downloadReport: report }),
+      setDownloading: downloading => set({ downloading }),
+
+      resetDownloadState: () =>
+        set({
+          downloadProgress: [],
+          downloadReport: null,
+          downloading: false,
+        }),
     }),
     {
       name: 'diario-oficial-app-state',
-      partialize: (state) => ({
+      partialize: state => ({
         sidebarOpen: state.sidebarOpen,
         theme: state.theme,
       }),

@@ -129,7 +129,11 @@ Utilitário de retry genérico com:
 - Callbacks para notificação de tentativa
 
 #### `src/main/config/store.ts`
-Wrapper sobre `electron-store` com validação Zod para persistência de configurações.
+Wrapper sobre `electron-store` com validação de schema para persistência de configurações.
+
+#### `src/shared/types.ts`
+Contratos compartilhados entre main, preload e renderer (`Config`, `DownloadProgress`,
+`DownloadReport`, `NamingToken`, ...). Não contém código de runtime.
 
 #### `src/main/logger.ts`
 Configuração do `electron-log` com rotação de arquivos (máx 5MB por arquivo, 7 arquivos).
@@ -210,15 +214,18 @@ pnpm dev
 ### Produção
 
 ```bash
-# Compilar todo o TypeScript
+# Compilar todo o TypeScript + renderer (saída em dist/)
 pnpm build
 
-# Gerar instalador Windows (NSIS)
-pnpm dist:win
+# Empacotar o app sem instalador (saída em release/win-unpacked)
+pnpm pack:dir
 
-# Gerar versão portátil
-pnpm pack --win --portable
+# Gerar instalador Windows (NSIS) + portátil (saída em release/)
+pnpm dist:win
 ```
+
+> O electron-builder usa `release/` como saída. Nunca use `dist` como `output`:
+> `dist/` contém os arquivos compilados e seria apagado antes do empacotamento.
 
 ### Variáveis de Ambiente para Build
 

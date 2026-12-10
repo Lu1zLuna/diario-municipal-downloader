@@ -1,68 +1,18 @@
-export interface DownloadProgress {
-  taskId: string;
-  fileName: string;
-  progress: number;
-  downloadedBytes: number;
-  totalBytes: number;
-  speed: number;
-  status: 'pending' | 'downloading' | 'completed' | 'failed' | 'skipped';
-  error?: string;
-}
-
-export interface DownloadReport {
-  startDate: string;
-  endDate: string;
-  totalFound: number;
-  totalDownloaded: number;
-  totalFailed: number;
-  totalSkipped: number;
-  files: Array<{
-    date: string;
-    edicaoId: string;
-    tipo: string;
-    fileName: string;
-    status: 'success' | 'failed' | 'skipped';
-    error?: string;
-  }>;
-  durationMs: number;
-}
-
-export interface NamingToken {
-  token: string;
-  description: string;
-  example: string;
-}
-
-export interface ValidationResult {
-  valid: boolean;
-  error?: string;
-  preview: string;
-}
-
-export interface Config {
-  downloadFolder: string;
-  namingConvention: string;
-  downloadCertificada: boolean;
-  downloadSimples: boolean;
-  maxConcurrentDownloads: number;
-  retryAttempts: number;
-  retryBaseDelayMs: number;
-  theme: 'light' | 'dark' | 'system';
-  language: string;
-  autoCheckUpdates: boolean;
-}
-
-export interface DownloadParams {
-  startDate: string;
-  endDate: string;
-  downloadFolder: string;
-  namingConvention: string;
-  downloadSimples: boolean;
-  downloadCertificada: boolean;
-  maxConcurrentDownloads: number;
-  retryAttempts: number;
-  retryBaseDelayMs: number;
-}
+/**
+ * Reexporta os contratos compartilhados para o renderer.
+ * Importe sempre de `@/types` no código da interface.
+ */
+export type {
+  Config,
+  DownloadFileReport,
+  DownloadParams,
+  DownloadProgress,
+  DownloadReport,
+  DownloadStatus,
+  EdicaoDia,
+  NamingToken,
+  ValidationResult,
+} from '@shared/types';
 
 export interface AppVersion {
   version: string;
