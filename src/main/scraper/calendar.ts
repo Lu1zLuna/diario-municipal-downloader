@@ -4,20 +4,38 @@ import * as path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { chromium } from 'playwright';
 import { logger } from '../logger.js';
-import type { EdicaoDia, MesEdicoes } from './types.js';
+import type { EdicaoDia } from './types.js';
 
 const BASE_URL = 'https://www.diariomunicipal.com.br/maceio';
+const CALENDAR_URL = `${BASE_URL}/materia/calendario`;
+const STORAGE_BASE = 'https://www-storage.voxtecnologia.com.br/?m=sigpub.publicacao&f=3493&i=';
+
+interface CalendarEdition {
+  id: number;
+  numero_edicao: string;
+  link_diario: string;
+  data_circulacao: string;
+  url_arquivo: string;
+}
+
+interface CalendarResponse {
+  edicao?: CalendarEdition[];
+  url_arquivos?: string;
+  error?: string;
+}
 
 interface CalendarState {
   browser: Browser | null;
   context: BrowserContext | null;
   page: Page | null;
+  token: string | null;
 }
 
 const state: CalendarState = {
   browser: null,
   context: null,
   page: null,
+  token: null,
 };
 
 /**
@@ -68,50 +86,145 @@ async function ensureChromiumInstalled(): Promise<void> {
   logger.info('Chromium instalado com sucesso');
 }
 
-export async function initializeBrowser(): Promise<Page> {
-  if (state.page && !state.page.isClosed()) {
-    return state.page;
+/**
+ * O calendário do SIGPub é um formulário POST protegido por CSRF:
+ *   POST /maceio/materia/calendario  { calendar[day|month|year], calendar[_token] }
+ * e responde JSON com as edições do dia. O token vem do input escondido da home.
+ */
+async function getToken(page: Page): Promise<string> {
+  return page.$eval(
+    'input[name="calendar[_token]"]',
+    element => (element as HTMLInputElement).value
+  );
+}
+
+async function openContext(): Promise<BrowserContext> {
+  if (state.context) {
+    return state.context;
   }
 
   await ensureChromiumInstalled();
-
   logger.info('Iniciando navegador Playwright...');
 
   state.browser = await chromium.launch({
     headless: true,
-    args: [
-      '--disable-blink-features=AutomationControlled',
-      '--disable-dev-shm-usage',
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-    ],
+    args: ['--disable-blink-features=AutomationControlled', '--disable-dev-shm-usage'],
   });
 
   state.context = await state.browser.newContext({
     userAgent:
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-    viewport: { width: 1366, height: 768 },
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+    viewport: { width: 1280, height: 800 },
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });
 
   state.page = await state.context.newPage();
+  await state.page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  state.token = await getToken(state.page);
+  logger.info('Sessão do SIGPub iniciada (token CSRF obtido)');
 
-  // Bloquear recursos desnecessários para performance
-  await state.page.route('**/*', route => {
-    const resourceType = route.request().resourceType();
-    if (['image', 'font', 'media', 'stylesheet'].includes(resourceType)) {
-      route.abort();
-    } else {
-      route.continue();
+  return state.context;
+}
+
+async function refreshToken(): Promise<void> {
+  if (!state.context || !state.page) {
+    await openContext();
+    return;
+  }
+
+  await state.page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  state.token = await getToken(state.page);
+  logger.info('Token CSRF renovado');
+}
+
+async function fetchEdicoesDoDia(date: string): Promise<EdicaoDia[]> {
+  const context = await openContext();
+  const [year, month, day] = date.split('-');
+
+  const post = () =>
+    context.request.post(CALENDAR_URL, {
+      form: {
+        'calendar[day]': String(Number(day)),
+        'calendar[month]': String(Number(month)),
+        'calendar[year]': String(Number(year)),
+        'calendar[_token]': state.token ?? '',
+      },
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+
+  let response = await post();
+  let body = await response.text();
+
+  // Token expirado: renova e tenta uma vez.
+  if (response.status() >= 400 || body.trimStart().startsWith('<')) {
+    await refreshToken();
+    response = await post();
+    body = await response.text();
+  }
+
+  let parsed: CalendarResponse;
+  try {
+    parsed = JSON.parse(body) as CalendarResponse;
+  } catch {
+    logger.warn(`Resposta inesperada do calendário para ${date}: ${body.slice(0, 120)}`);
+    return [];
+  }
+
+  if (!parsed.edicao || parsed.edicao.length === 0) {
+    return [];
+  }
+
+  return parsed.edicao.map(edicao => ({
+    date: edicao.data_circulacao,
+    edicaoId: String(edicao.id),
+    urls: {
+      simples: `${edicao.url_arquivo || STORAGE_BASE}${edicao.link_diario}.pdf`,
+    },
+  }));
+}
+
+function eachDate(startDate: string, endDate: string): string[] {
+  const dates: string[] = [];
+  const current = new Date(`${startDate}T12:00:00`);
+  const last = new Date(`${endDate}T12:00:00`);
+
+  while (current <= last) {
+    const year = current.getFullYear();
+    const month = String(current.getMonth() + 1).padStart(2, '0');
+    const day = String(current.getDate()).padStart(2, '0');
+    dates.push(`${year}-${month}-${day}`);
+    current.setDate(current.getDate() + 1);
+  }
+
+  return dates;
+}
+
+export async function scrapeIntervalo(startDate: string, endDate: string): Promise<EdicaoDia[]> {
+  const dates = eachDate(startDate, endDate);
+  const edicoes: EdicaoDia[] = [];
+
+  logger.info(`Consultando ${dates.length} dias entre ${startDate} e ${endDate}`);
+
+  for (const [index, date] of dates.entries()) {
+    try {
+      const doDia = await fetchEdicoesDoDia(date);
+      edicoes.push(...doDia);
+
+      if (doDia.length > 0) {
+        logger.info(`${date}: ${doDia.length} edição(ões)`);
+      }
+    } catch (error) {
+      logger.warn(`Falha ao consultar ${date}:`, error);
     }
-  });
 
-  // Navegar para página inicial para estabelecer cookies/sessão
-  await state.page.goto(BASE_URL, { waitUntil: 'networkidle', timeout: 30000 });
-  logger.info('Navegador inicializado e página carregada');
+    if ((index + 1) % 20 === 0) {
+      logger.info(`Progresso do scraping: ${index + 1}/${dates.length}`);
+    }
+  }
 
-  return state.page;
+  logger.info(`Total de edições encontradas: ${edicoes.length}`);
+  return edicoes;
 }
 
 export async function closeBrowser(): Promise<void> {
@@ -127,217 +240,6 @@ export async function closeBrowser(): Promise<void> {
   state.page = null;
   state.context = null;
   state.browser = null;
+  state.token = null;
   logger.info('Navegador fechado');
-}
-
-async function waitForCalendarLoaded(page: Page): Promise<void> {
-  // Aguardar o calendário ser renderizado via JavaScript
-  try {
-    await page.waitForSelector('.calendario-mes, .calendario-container, [class*="calendario"]', {
-      timeout: 15000,
-      state: 'attached',
-    });
-    // Aguardar um pouco mais para garantir que os dados AJAX carregaram
-    await page.waitForTimeout(2000);
-  } catch {
-    logger.warn('Seletor de calendário não encontrado, tentando abordagem alternativa');
-  }
-}
-
-async function navigateToMonth(page: Page, ano: number, mes: number): Promise<void> {
-  const mesStr = mes.toString().padStart(2, '0');
-  const url = `${BASE_URL}/calendario/${ano}/${mesStr}`;
-
-  logger.info(`Navegando para ${mesStr}/${ano}...`);
-
-  await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
-  await waitForCalendarLoaded(page);
-}
-
-async function extractDiasComEdicao(page: Page, ano: number, mes: number): Promise<EdicaoDia[]> {
-  const dias: EdicaoDia[] = [];
-
-  try {
-    // Tentar extrair via JavaScript no contexto da página
-    const dados = await page.evaluate(
-      anoMes => {
-        const { ano, mes } = anoMes;
-        const resultados: EdicaoDia[] = [];
-
-        // Procurar por elementos do calendário - seletores comuns no SIGPub
-        const seletores = [
-          '.calendario-dia[data-edicao]',
-          '.dia-com-edicao',
-          '[data-date][data-edicao-id]',
-          '.calendar-day.has-edition',
-          'td[data-edicao-id]',
-          'a[href*="/edicao/"]',
-        ];
-
-        let elementos: Element[] = [];
-
-        for (const sel of seletores) {
-          elementos = Array.from(document.querySelectorAll(sel));
-          if (elementos.length > 0) break;
-        }
-
-        // Fallback: buscar todos os links que parecem edições
-        if (elementos.length === 0) {
-          elementos = Array.from(
-            document.querySelectorAll('a[href*="edicao"], a[href*="download"]')
-          );
-        }
-
-        for (const el of elementos) {
-          try {
-            // Tentar extrair data do elemento ou atributos
-            const dataAttr = el.getAttribute('data-date') || el.getAttribute('data-dia');
-            const edicaoIdAttr = el.getAttribute('data-edicao-id') || el.getAttribute('data-id');
-            const href = el.getAttribute('href') || '';
-
-            let dateStr = '';
-            let edicaoId = '';
-
-            if (dataAttr) {
-              // Formato pode ser YYYY-MM-DD ou DD/MM/YYYY
-              if (dataAttr.includes('-')) {
-                dateStr = dataAttr;
-              } else if (dataAttr.includes('/')) {
-                const [d, m, y] = dataAttr.split('/');
-                dateStr = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-              }
-            }
-
-            if (edicaoIdAttr) {
-              edicaoId = edicaoIdAttr;
-            } else if (href) {
-              // Extrair ID da URL: /edicao/118748 ou /download/118748
-              const match = href.match(/(?:edicao|download)\/(\d+)/);
-              if (match) edicaoId = match[1];
-            }
-
-            // Se não tem data mas tem href com data
-            if (!dateStr && href) {
-              const dateMatch = href.match(/(\d{4}-\d{2}-\d{2})/);
-              if (dateMatch) dateStr = dateMatch[1];
-            }
-
-            if (dateStr && edicaoId) {
-              // Validar se a data corresponde ao mês/ano atual
-              const [y, m] = dateStr.split('-').map(Number);
-              if (y === ano && m === mes) {
-                resultados.push({
-                  date: dateStr,
-                  edicaoId,
-                  urls: {},
-                  partes: [],
-                });
-              }
-            }
-          } catch (e) {
-            // Ignorar erros individuais
-          }
-        }
-
-        return resultados;
-      },
-      { ano, mes }
-    );
-
-    // Deduplicar por date + edicaoId
-    const unicos = new Map<string, EdicaoDia>();
-    for (const d of dados) {
-      const key = `${d.date}-${d.edicaoId}`;
-      if (!unicos.has(key)) {
-        unicos.set(key, d);
-      }
-    }
-
-    return Array.from(unicos.values());
-  } catch (error) {
-    logger.error(`Erro ao extrair dias do mês ${mes}/${ano}:`, error);
-    return [];
-  }
-}
-
-async function extractDownloadUrls(
-  page: Page,
-  edicaoId: string
-): Promise<{ simples?: string; certificada?: string }> {
-  try {
-    // Navegar para página da edição para pegar links de download
-    const edicaoUrl = `${BASE_URL}/edicao/${edicaoId}`;
-    await page.goto(edicaoUrl, { waitUntil: 'networkidle', timeout: 20000 });
-
-    const urls = await page.evaluate(() => {
-      const result: { simples?: string; certificada?: string } = {};
-
-      // Procurar botões/links de download
-      const botoes = document.querySelectorAll(
-        'a[href*="download"], button[data-download], a[href*=".pdf"]'
-      );
-
-      for (const btn of botoes) {
-        const href = btn.getAttribute('href') || btn.getAttribute('data-url') || '';
-        const texto = btn.textContent?.toLowerCase() || '';
-
-        if (href.includes('.pdf') || href.includes('download')) {
-          if (texto.includes('certificada') || texto.includes('certificado')) {
-            result.certificada = href;
-          } else if (texto.includes('simples') || texto.includes('edição') || !result.simples) {
-            result.simples = href;
-          }
-        }
-      }
-
-      return result;
-    });
-
-    return urls;
-  } catch (error) {
-    logger.warn(`Erro ao extrair URLs da edição ${edicaoId}:`, error);
-    return {};
-  }
-}
-
-export async function scrapeMes(ano: number, mes: number): Promise<MesEdicoes> {
-  const page = await initializeBrowser();
-  await navigateToMonth(page, ano, mes);
-
-  const dias = await extractDiasComEdicao(page, ano, mes);
-
-  // Para cada dia, extrair URLs de download se necessário
-  for (const dia of dias) {
-    const urls = await extractDownloadUrls(page, dia.edicaoId);
-    dia.urls = urls;
-  }
-
-  logger.info(`Mês ${mes}/${ano}: ${dias.length} edições encontradas`);
-
-  return { ano, mes, dias };
-}
-
-export async function scrapeIntervalo(startDate: string, endDate: string): Promise<EdicaoDia[]> {
-  const [startYear, startMonth] = startDate.split('-').map(Number);
-  const [endYear, endMonth] = endDate.split('-').map(Number);
-
-  const todasEdicoes: EdicaoDia[] = [];
-
-  for (let ano = startYear; ano <= endYear; ano++) {
-    const mesInicio = ano === startYear ? startMonth : 1;
-    const mesFim = ano === endYear ? endMonth : 12;
-
-    for (let mes = mesInicio; mes <= mesFim; mes++) {
-      const mesEdicoes = await scrapeMes(ano, mes);
-
-      // Filtrar pelo intervalo exato de datas
-      for (const dia of mesEdicoes.dias) {
-        if (dia.date >= startDate && dia.date <= endDate) {
-          todasEdicoes.push(dia);
-        }
-      }
-    }
-  }
-
-  return todasEdicoes;
 }
