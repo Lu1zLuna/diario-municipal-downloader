@@ -39,32 +39,38 @@ export function DateRangePicker({
   const min = minDate || '2009-01-01';
   const max = maxDate || today;
 
+  // Mantém a prévia alinhada ao intervalo confirmado quando o popover está fechado.
+  React.useEffect(() => {
+    if (!open) {
+      setPreviewStart(startDate);
+      setPreviewEnd(endDate);
+    }
+  }, [startDate, endDate, open]);
+
   const handleDayClick = (day: Date) => {
     const iso = toISODate(day);
 
     if (focusedInput === 'start') {
-      if (iso > previewEnd) {
-        setPreviewStart(iso);
-        setPreviewEnd(iso);
-      } else {
-        setPreviewStart(iso);
-      }
+      const nextEnd = iso > previewEnd ? iso : previewEnd;
+      setPreviewStart(iso);
+      setPreviewEnd(nextEnd);
       setFocusedInput('end');
+      onChange(iso, nextEnd);
     } else {
-      if (iso < previewStart) {
-        setPreviewEnd(iso);
-        setPreviewStart(iso);
-      } else {
-        setPreviewEnd(iso);
-      }
+      const nextStart = iso < previewStart ? iso : previewStart;
+      const nextEnd = iso < previewStart ? previewStart : iso;
+      setPreviewStart(nextStart);
+      setPreviewEnd(nextEnd);
       setFocusedInput('start');
       setOpen(false);
-      onChange(previewStart, previewEnd);
+      onChange(nextStart, nextEnd);
     }
   };
 
-  const handleBlur = () => {
-    onChange(previewStart, previewEnd);
+  const handleCancel = () => {
+    setPreviewStart(startDate);
+    setPreviewEnd(endDate);
+    setOpen(false);
   };
 
   const daysInMonth = React.useMemo(() => {
@@ -129,7 +135,6 @@ export function DateRangePicker({
                 setFocusedInput('start');
                 setOpen(true);
               }}
-              onBlur={handleBlur}
               disabled={disabled}
               className="pl-10"
               readOnly
@@ -155,7 +160,6 @@ export function DateRangePicker({
                 setFocusedInput('end');
                 setOpen(true);
               }}
-              onBlur={handleBlur}
               disabled={disabled}
               className="pl-10"
               readOnly
@@ -244,7 +248,7 @@ export function DateRangePicker({
           </div>
 
           <div className="mt-3 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
+            <Button variant="outline" size="sm" onClick={handleCancel}>
               Cancelar
             </Button>
             <Button

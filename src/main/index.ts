@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { setupIpcHandlers } from './ipc-handlers.js';
 import { logger } from './logger.js';
@@ -44,6 +45,14 @@ function createWindow(): void {
 }
 
 function setupAutoUpdater(): void {
+  // Builds `--dir` (e testes locais) não têm app-update.yml; sem ele o
+  // checkForUpdatesAndNotify rejeita e polui o log.
+  const updateConfig = path.join(process.resourcesPath, 'app-update.yml');
+  if (!fs.existsSync(updateConfig)) {
+    logger.info('Auto-update desativado: app-update.yml não encontrado');
+    return;
+  }
+
   autoUpdater.logger = logger;
   autoUpdater.checkForUpdatesAndNotify();
 

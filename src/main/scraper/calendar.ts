@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+﻿import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright';
@@ -7,8 +7,16 @@ import { logger } from '../logger.js';
 import type { EdicaoDia } from './types.js';
 
 const BASE_URL = 'https://www.diariomunicipal.com.br/maceio';
-const CALENDAR_URL = `${BASE_URL}/materia/calendario`;
+const CALENDAR_PATH = '/materia/calendario';
+const EXTRA_PATH = '/materia/calendario/extra';
 const STORAGE_BASE = 'https://www-storage.voxtecnologia.com.br/?m=sigpub.publicacao&f=3493&i=';
+
+/** Pausa entre dias consultados (cada dia gera 2 requisiÃ§Ãµes). */
+const DELAY_BETWEEN_DATES_MS = 700;
+/** Renova o token CSRF a cada N requisiÃ§Ãµes (ele expira sem aviso). */
+const TOKEN_REFRESH_EVERY = 20;
+/** Esperas em caso de 429 (o site bloqueia rajadas). */
+const BACKOFF_MS = [30_000, 60_000, 120_000, 180_000];
 
 interface CalendarEdition {
   id: number;
@@ -29,6 +37,7 @@ interface CalendarState {
   context: BrowserContext | null;
   page: Page | null;
   token: string | null;
+  requestsSinceToken: number;
 }
 
 const state: CalendarState = {
@@ -36,12 +45,17 @@ const state: CalendarState = {
   context: null,
   page: null,
   token: null,
+  requestsSinceToken: 0,
 };
 
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 /**
- * O Chromium do Playwright não é distribuído junto do app.
- * Na primeira execução (ou após update do Playwright) ele pode estar ausente:
- * nesse caso instalamos usando o próprio binário do Electron em modo Node.
+ * O Chromium do Playwright nÃ£o Ã© distribuÃ­do junto do app.
+ * Na primeira execuÃ§Ã£o (ou apÃ³s update do Playwright) ele pode estar ausente:
+ * nesse caso instalamos usando o prÃ³prio binÃ¡rio do Electron em modo Node.
  */
 async function ensureChromiumInstalled(): Promise<void> {
   try {
@@ -50,12 +64,12 @@ async function ensureChromiumInstalled(): Promise<void> {
       return;
     }
   } catch {
-    // executablePath() pode lançar quando o browser nunca foi instalado
+    // executablePath() pode lanÃ§ar quando o browser nunca foi instalado
   }
 
-  logger.info('Chromium do Playwright ausente — instalando (primeira execução)...');
+  logger.info('Chromium do Playwright ausente â€” instalando (primeira execuÃ§Ã£o)...');
 
-  // `playwright/cli` não está nos "exports" do pacote; resolvemos pelo package.json.
+  // `playwright/cli` nÃ£o estÃ¡ nos "exports" do pacote; resolvemos pelo package.json.
   const cliPath = path.join(path.dirname(require.resolve('playwright/package.json')), 'cli.js');
 
   await new Promise<void>((resolve, reject) => {
@@ -70,7 +84,7 @@ async function ensureChromiumInstalled(): Promise<void> {
         if (error) {
           reject(
             new Error(
-              `Não foi possível instalar o Chromium automaticamente. ` +
+              `NÃ£o foi possÃ­vel instalar o Chromium automaticamente. ` +
                 `Rode "pnpm playwright:install" manualmente. Detalhe: ${error.message}`
             )
           );
@@ -86,12 +100,7 @@ async function ensureChromiumInstalled(): Promise<void> {
   logger.info('Chromium instalado com sucesso');
 }
 
-/**
- * O calendário do SIGPub é um formulário POST protegido por CSRF:
- *   POST /maceio/materia/calendario  { calendar[day|month|year], calendar[_token] }
- * e responde JSON com as edições do dia. O token vem do input escondido da home.
- */
-async function getToken(page: Page): Promise<string> {
+async function readToken(page: Page): Promise<string> {
   return page.$eval(
     'input[name="calendar[_token]"]',
     element => (element as HTMLInputElement).value
@@ -121,8 +130,9 @@ async function openContext(): Promise<BrowserContext> {
 
   state.page = await state.context.newPage();
   await state.page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  state.token = await getToken(state.page);
-  logger.info('Sessão do SIGPub iniciada (token CSRF obtido)');
+  state.token = await readToken(state.page);
+  state.requestsSinceToken = 0;
+  logger.info('SessÃ£o do SIGPub iniciada (token CSRF obtido)');
 
   return state.context;
 }
@@ -134,54 +144,125 @@ async function refreshToken(): Promise<void> {
   }
 
   await state.page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  state.token = await getToken(state.page);
+  state.token = await readToken(state.page);
+  state.requestsSinceToken = 0;
   logger.info('Token CSRF renovado');
 }
 
-async function fetchEdicoesDoDia(date: string): Promise<EdicaoDia[]> {
-  const context = await openContext();
-  const [year, month, day] = date.split('-');
+interface PostResult {
+  status: number;
+  json: CalendarResponse | null;
+}
 
-  const post = () =>
-    context.request.post(CALENDAR_URL, {
+/**
+ * O calendÃ¡rio do SIGPub Ã© um formulÃ¡rio POST protegido por CSRF. Ele responde
+ * JSON tanto para o dia (`/materia/calendario`) quanto para as ediÃ§Ãµes extras
+ * (`/materia/calendario/extra`). Token expirado devolve o mesmo JSON de erro de
+ * "sem ediÃ§Ã£o", por isso renovamos o token periodicamente.
+ */
+async function postCalendar(
+  calendarPath: string,
+  date: string,
+  day: string,
+  month: string,
+  year: string
+): Promise<PostResult> {
+  const context = await openContext();
+
+  for (let attempt = 0; attempt <= BACKOFF_MS.length; attempt++) {
+    if (state.requestsSinceToken >= TOKEN_REFRESH_EVERY) {
+      await refreshToken();
+    }
+
+    const response = await context.request.post(BASE_URL + calendarPath, {
       form: {
-        'calendar[day]': String(Number(day)),
-        'calendar[month]': String(Number(month)),
-        'calendar[year]': String(Number(year)),
+        'calendar[day]': day,
+        'calendar[month]': month,
+        'calendar[year]': year,
         'calendar[_token]': state.token ?? '',
       },
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
     });
+    state.requestsSinceToken++;
 
-  let response = await post();
-  let body = await response.text();
+    const status = response.status();
+    const body = await response.text();
 
-  // Token expirado: renova e tenta uma vez.
-  if (response.status() >= 400 || body.trimStart().startsWith('<')) {
-    await refreshToken();
-    response = await post();
-    body = await response.text();
+    if (status === 429) {
+      const wait = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
+      logger.warn(`Site limitou as requisiÃ§Ãµes (429) em ${date}; aguardando ${wait / 1000}s`);
+      await sleep(wait);
+      continue;
+    }
+
+    // Token invÃ¡lido/proteÃ§Ã£o: renova uma vez e tenta de novo.
+    if (status >= 400 || body.trimStart().startsWith('<')) {
+      await refreshToken();
+      continue;
+    }
+
+    try {
+      return { status, json: JSON.parse(body) as CalendarResponse };
+    } catch {
+      logger.warn(`Resposta inesperada do calendÃ¡rio para ${date}: ${body.slice(0, 120)}`);
+      await refreshToken();
+      continue;
+    }
   }
 
-  let parsed: CalendarResponse;
-  try {
-    parsed = JSON.parse(body) as CalendarResponse;
-  } catch {
-    logger.warn(`Resposta inesperada do calendário para ${date}: ${body.slice(0, 120)}`);
+  throw new Error(`NÃ£o foi possÃ­vel consultar ${date} (limite de requisiÃ§Ãµes persistente)`);
+}
+
+function toEdicoes(date: string, response: CalendarResponse | null): EdicaoDia[] {
+  if (!response?.edicao || response.edicao.length === 0) {
     return [];
   }
 
-  if (!parsed.edicao || parsed.edicao.length === 0) {
-    return [];
-  }
-
-  return parsed.edicao.map(edicao => ({
-    date: edicao.data_circulacao,
+  return response.edicao.map(edicao => ({
+    date: edicao.data_circulacao || date,
     edicaoId: String(edicao.id),
     urls: {
       simples: `${edicao.url_arquivo || STORAGE_BASE}${edicao.link_diario}.pdf`,
     },
   }));
+}
+
+async function fetchEdicoesDoDia(date: string): Promise<EdicaoDia[]> {
+  const [year, month, day] = date.split('-');
+
+  const main = await postCalendar(
+    CALENDAR_PATH,
+    date,
+    String(Number(day)),
+    String(Number(month)),
+    year
+  );
+  const edicoes = toEdicoes(date, main.json);
+
+  // EdiÃ§Ãµes extras do dia (publicadas alÃ©m da ediÃ§Ã£o regular).
+  try {
+    const extra = await postCalendar(
+      EXTRA_PATH,
+      date,
+      String(Number(day)),
+      String(Number(month)),
+      year
+    );
+    const extras = toEdicoes(date, extra.json);
+
+    const vistos = new Set(edicoes.map(edicao => `${edicao.date}|${edicao.edicaoId}`));
+    for (const edicao of extras) {
+      const chave = `${edicao.date}|${edicao.edicaoId}`;
+      if (!vistos.has(chave)) {
+        vistos.add(chave);
+        edicoes.push(edicao);
+      }
+    }
+  } catch (error) {
+    logger.warn(`Falha ao consultar ediÃ§Ãµes extras de ${date}:`, error);
+  }
+
+  return edicoes;
 }
 
 function eachDate(startDate: string, endDate: string): string[] {
@@ -212,18 +293,18 @@ export async function scrapeIntervalo(startDate: string, endDate: string): Promi
       edicoes.push(...doDia);
 
       if (doDia.length > 0) {
-        logger.info(`${date}: ${doDia.length} edição(ões)`);
+        logger.info(`${date}: ${doDia.length} ediÃ§Ã£o(Ãµes)`);
       }
     } catch (error) {
       logger.warn(`Falha ao consultar ${date}:`, error);
     }
 
-    if ((index + 1) % 20 === 0) {
-      logger.info(`Progresso do scraping: ${index + 1}/${dates.length}`);
+    if (index < dates.length - 1) {
+      await sleep(DELAY_BETWEEN_DATES_MS);
     }
   }
 
-  logger.info(`Total de edições encontradas: ${edicoes.length}`);
+  logger.info(`Total de ediÃ§Ãµes encontradas: ${edicoes.length}`);
   return edicoes;
 }
 
@@ -241,5 +322,6 @@ export async function closeBrowser(): Promise<void> {
   state.context = null;
   state.browser = null;
   state.token = null;
+  state.requestsSinceToken = 0;
   logger.info('Navegador fechado');
 }

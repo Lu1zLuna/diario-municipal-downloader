@@ -339,10 +339,6 @@ export default function App() {
         <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4">
           <header className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Downloads</h2>
-            <Button variant="ghost" size="sm" onClick={toggleDownloads}>
-              <PanelRightClose className="mr-2 h-4 w-4" />
-              Recolher
-            </Button>
           </header>
 
           <div className="flex items-center justify-between rounded-md border bg-card px-3 py-2">
