@@ -1,9 +1,10 @@
 import { app } from 'electron';
-import log from 'electron-log';
+import log from 'electron-log/main';
 import * as path from 'node:path';
 
-// Configurar logger
-log.initialize({ preload: true });
+// No processo principal o import precisa ser de `electron-log/main`,
+// senão o objeto é o Logger base e `initialize` não existe (crash no boot).
+log.initialize();
 
 log.transports.file.level = 'info';
 log.transports.file.maxSize = 5 * 1024 * 1024; // 5MB

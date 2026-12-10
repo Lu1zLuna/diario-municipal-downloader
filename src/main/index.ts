@@ -12,7 +12,7 @@ function createWindow(): void {
     height: 700,
     minWidth: 900,
     minHeight: 600,
-    title: 'Diário Oficial Maceió Downloader',
+    title: 'Diário Municipal Downloader',
     icon: path.join(__dirname, '../../resources/icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),

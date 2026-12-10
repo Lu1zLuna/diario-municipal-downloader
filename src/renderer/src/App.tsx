@@ -23,7 +23,6 @@ import { Toaster } from '@/components/ui/toaster';
 import { useConfig } from '@/hooks/useConfig';
 import { useDownload } from '@/hooks/useDownload';
 import { useToast } from '@/hooks/useToast';
-import { useAppStore } from '@/store';
 import type { NamingToken, ValidationResult } from '@/types';
 import { cn } from '@/utils/cn';
 import { firstDayOfCurrentMonth, today } from '@/utils/date';
@@ -36,9 +35,9 @@ export default function App() {
   const { toast } = useToast();
   const { downloading, progress, report, error, startDownload, cancelDownload, clearReport } =
     useDownload();
-  const { sidebarOpen, setSidebarOpen, theme, setTheme } = useAppStore();
 
   // Local state
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [startDate, setStartDate] = useState(firstDayOfCurrentMonth());
   const [endDate, setEndDate] = useState(today());
   const [downloadFolder, setDownloadFolder] = useState('');
@@ -65,7 +64,6 @@ export default function App() {
       setMaxConcurrentDownloads(config.maxConcurrentDownloads ?? 3);
       setRetryAttempts(config.retryAttempts ?? 3);
       setRetryBaseDelayMs(config.retryBaseDelayMs ?? 2000);
-      setTheme(config.theme ?? 'system');
     }
   }, [config, configLoading]);
 
@@ -438,20 +436,11 @@ export default function App() {
           <div className="flex items-center gap-4">
             <Calendar className="h-6 w-6 text-primary" />
             <div>
-              <h1 className="text-xl font-semibold">Diário Oficial Maceió Downloader</h1>
+              <h1 className="text-xl font-semibold">Diário Municipal Downloader</h1>
               <p className="text-sm text-muted-foreground">
-                Baixe edições do Diário Oficial do Município de Maceió
+                Baixe edições do Diário Oficial de Maceió por intervalo de datas
               </p>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            >
-              {theme === 'dark' ? <Info className="h-5 w-5" /> : <Info className="h-5 w-5" />}
-            </Button>
           </div>
         </header>
 
