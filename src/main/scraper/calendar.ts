@@ -1,4 +1,4 @@
-﻿import { execFile } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright';
@@ -221,6 +221,7 @@ function toEdicoes(date: string, response: CalendarResponse | null): EdicaoDia[]
   return response.edicao.map(edicao => ({
     date: edicao.data_circulacao || date,
     edicaoId: String(edicao.id),
+    numeroEdicao: edicao.numero_edicao,
     urls: {
       simples: `${edicao.url_arquivo || STORAGE_BASE}${edicao.link_diario}.pdf`,
     },
@@ -281,13 +282,22 @@ function eachDate(startDate: string, endDate: string): string[] {
   return dates;
 }
 
-export async function scrapeIntervalo(startDate: string, endDate: string): Promise<EdicaoDia[]> {
+export async function scrapeIntervalo(
+  startDate: string,
+  endDate: string,
+  shouldCancel?: () => boolean
+): Promise<EdicaoDia[]> {
   const dates = eachDate(startDate, endDate);
   const edicoes: EdicaoDia[] = [];
 
   logger.info(`Consultando ${dates.length} dias entre ${startDate} e ${endDate}`);
 
   for (const [index, date] of dates.entries()) {
+    if (shouldCancel?.()) {
+      logger.warn('Consulta ao calendário cancelada pelo usuário');
+      break;
+    }
+
     try {
       const doDia = await fetchEdicoesDoDia(date);
       edicoes.push(...doDia);

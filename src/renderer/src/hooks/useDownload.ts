@@ -7,7 +7,7 @@ interface UseDownloadReturn {
   report: DownloadReport | null;
   error: string | null;
   startDownload: (params: DownloadParams) => Promise<void>;
-  cancelDownload: () => Promise<void>;
+  cancelDownload: () => Promise<boolean>;
   clearReport: () => void;
 }
 
@@ -61,13 +61,15 @@ export function useDownload(): UseDownloadReturn {
     }
   }, []);
 
-  const cancelDownload = useCallback(async () => {
-    if (!window.electronAPI) return;
+  const cancelDownload = useCallback(async (): Promise<boolean> => {
+    if (!window.electronAPI) return false;
 
     try {
-      await window.electronAPI.download.cancel();
+      const result = await window.electronAPI.download.cancel();
+      return result.success;
     } catch (err) {
       console.error('Erro ao cancelar download:', err);
+      return false;
     } finally {
       setDownloading(false);
     }

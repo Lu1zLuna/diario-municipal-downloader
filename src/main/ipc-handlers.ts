@@ -4,7 +4,12 @@ import { configStore, type Config } from './config/store.js';
 import { getAvailableTokens, validateConvention } from './downloader/file-namer.js';
 import { logger } from './logger.js';
 import { closeBrowser } from './scraper/calendar.js';
-import { runDownload, type DownloadProgress, type ScraperOptions } from './scraper/index.js';
+import {
+  cancelActiveDownload,
+  runDownload,
+  type DownloadProgress,
+  type ScraperOptions,
+} from './scraper/index.js';
 
 let downloadAbortController: { abort: () => void } | null = null;
 
@@ -127,6 +132,9 @@ export function setupIpcHandlers(): void {
     const progressCallback = (progress: DownloadProgress) => {
       _event.sender.send('download:progress', progress);
     };
+
+    // Registra o download ativo para o handler de cancelamento.
+    downloadAbortController = { abort: () => cancelActiveDownload() };
 
     try {
       logger.info('Iniciando processo de download...');

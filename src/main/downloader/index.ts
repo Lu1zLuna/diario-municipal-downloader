@@ -20,6 +20,7 @@ export class DownloadManager {
   private abortController: AbortController | null = null;
   private progressCallback: ProgressCallback | null = null;
   private sequentialCounter = 0;
+  private cancelled = false;
 
   constructor(
     private options: ScraperOptions,
@@ -30,8 +31,8 @@ export class DownloadManager {
   }
 
   abort(): void {
+    this.cancelled = true;
     this.abortController?.abort();
-    this.abortController = new AbortController();
   }
 
   private emit(progress: DownloadProgress): void {
@@ -41,6 +42,7 @@ export class DownloadManager {
   async downloadEdicoes(edicoes: EdicaoDia[]): Promise<DownloadReport> {
     const startTime = Date.now();
     this.abortController = new AbortController();
+    this.cancelled = false;
     this.sequentialCounter = 0;
 
     const tasks = this.createDownloadTasks(edicoes);
@@ -148,16 +150,20 @@ export class DownloadManager {
 
   /**
    * O site publica mais de uma edição no mesmo dia e nomeia a segunda em diante
-   * como `_extraA`, `_extraB`... A primeira do dia fica sem sufixo.
+   * como `_extraA`, `_extraB`... A ordem vem do número da edição (`7542`,
+   * `7542a`, `7542b`), não do id interno, que não é sequencial entre as extras.
    */
   private buildExtraSuffixes(edicoes: EdicaoDia[]): Map<string, string> {
     const extras = new Map<string, string>();
     const porData = new Map<string, number>();
-    const ordenadas = [...edicoes].sort(
-      (a, b) =>
-        a.date.localeCompare(b.date) ||
-        a.edicaoId.localeCompare(b.edicaoId, 'pt-BR', { numeric: true })
-    );
+    const ordenadas = [...edicoes].sort((a, b) => {
+      const byDate = a.date.localeCompare(b.date);
+      if (byDate !== 0) return byDate;
+
+      const numeroA = a.numeroEdicao ?? a.edicaoId;
+      const numeroB = b.numeroEdicao ?? b.edicaoId;
+      return numeroA.localeCompare(numeroB, 'pt-BR', { numeric: true });
+    });
 
     for (const edicao of ordenadas) {
       const indice = porData.get(edicao.date) ?? 0;
@@ -203,9 +209,30 @@ export class DownloadManager {
 
   private async downloadTask(
     task: DownloadTask,
-    report: DownloadReport
+    _report: DownloadReport
   ): Promise<DownloadReport['files'][0]> {
     const fileName = path.basename(task.outputPath);
+
+    if (this.cancelled) {
+      this.emit({
+        taskId: task.id,
+        fileName,
+        progress: 0,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        speed: 0,
+        status: 'failed',
+        error: 'Cancelado pelo usuário',
+      });
+      return {
+        date: task.date,
+        edicaoId: task.edicaoId,
+        tipo: task.tipo,
+        fileName,
+        status: 'failed',
+        error: 'Cancelado pelo usuário',
+      };
+    }
 
     this.emit({
       taskId: task.id,

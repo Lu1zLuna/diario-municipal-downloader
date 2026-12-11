@@ -200,8 +200,13 @@ export default function App() {
   };
 
   const handleCancelDownload = async () => {
-    await cancelDownload();
-    toast({ title: 'Download cancelado', description: 'O processo foi interrompido pelo usuário' });
+    const cancelled = await cancelDownload();
+    if (cancelled) {
+      toast({
+        title: 'Download cancelado',
+        description: 'O processo foi interrompido pelo usuário',
+      });
+    }
   };
 
   const handleOpenFolder = async () => {

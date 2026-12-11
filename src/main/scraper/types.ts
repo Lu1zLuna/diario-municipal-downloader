@@ -1,6 +1,8 @@
 export interface EdicaoDia {
   date: string; // YYYY-MM-DD
   edicaoId: string; // Ex: "118748"
+  /** Número da edição no site (ex.: "7542", "7542a"); define a ordem das extras. */
+  numeroEdicao?: string;
   urls: {
     simples?: string;
     certificada?: string;
