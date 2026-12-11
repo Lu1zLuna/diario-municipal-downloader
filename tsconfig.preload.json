@@ -10,5 +10,5 @@
     "types": ["node", "electron"]
   },
   "include": ["src/preload/**/*", "src/shared/**/*"],
-  "exclude": ["node_modules", "dist", "src/main", "src/renderer"]
+  "exclude": ["node_modules", "dist", "src/main", "src/renderer", "**/*.test.ts", "**/*.spec.ts"]
 }

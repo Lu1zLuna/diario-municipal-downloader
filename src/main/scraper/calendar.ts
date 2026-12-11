@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { chromium } from 'playwright';
 import { logger } from '../logger.js';
+import { eachDate } from './dates.js';
 import type { EdicaoDia } from './types.js';
 
 const BASE_URL = 'https://www.diariomunicipal.com.br/maceio';
@@ -264,22 +265,6 @@ async function fetchEdicoesDoDia(date: string): Promise<EdicaoDia[]> {
   }
 
   return edicoes;
-}
-
-function eachDate(startDate: string, endDate: string): string[] {
-  const dates: string[] = [];
-  const current = new Date(`${startDate}T12:00:00`);
-  const last = new Date(`${endDate}T12:00:00`);
-
-  while (current <= last) {
-    const year = current.getFullYear();
-    const month = String(current.getMonth() + 1).padStart(2, '0');
-    const day = String(current.getDate()).padStart(2, '0');
-    dates.push(`${year}-${month}-${day}`);
-    current.setDate(current.getDate() + 1);
-  }
-
-  return dates;
 }
 
 export async function scrapeIntervalo(

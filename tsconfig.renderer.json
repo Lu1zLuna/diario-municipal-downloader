@@ -8,5 +8,5 @@
     "types": ["vite/client", "electron"]
   },
   "include": ["src/renderer/src/**/*", "src/renderer/vite-env.d.ts"],
-  "exclude": ["node_modules", "dist", "src/main", "src/preload"]
+  "exclude": ["node_modules", "dist", "src/main", "src/preload", "**/*.test.ts", "**/*.spec.ts"]
 }
