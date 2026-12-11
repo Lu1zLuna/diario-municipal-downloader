@@ -8,6 +8,7 @@ interface UseDownloadReturn {
   error: string | null;
   startDownload: (params: DownloadParams) => Promise<void>;
   cancelDownload: () => Promise<boolean>;
+  clearProgress: () => void;
   clearReport: () => void;
 }
 
@@ -75,6 +76,11 @@ export function useDownload(): UseDownloadReturn {
     }
   }, []);
 
+  const clearProgress = useCallback(() => {
+    progressMapRef.current.clear();
+    setProgress([]);
+  }, []);
+
   const clearReport = useCallback(() => {
     setReport(null);
     setError(null);
@@ -89,6 +95,7 @@ export function useDownload(): UseDownloadReturn {
     error,
     startDownload,
     cancelDownload,
+    clearProgress,
     clearReport,
   };
 }

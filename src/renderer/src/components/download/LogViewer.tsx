@@ -11,12 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 interface LogViewerProps {
   items: DownloadProgress[];
   maxHeight?: number;
+  /** Limpa a lista de logs/progresso (desabilitado durante um download). */
+  onClear?: () => void;
+  canClear?: boolean;
 }
 
 const LOG_LEVELS = ['all', 'info', 'warning', 'error'] as const;
 type LogLevel = (typeof LOG_LEVELS)[number];
 
-export function LogViewer({ items, maxHeight = 300 }: LogViewerProps) {
+export function LogViewer({ items, maxHeight = 300, onClear, canClear = true }: LogViewerProps) {
   const [filter, setFilter] = React.useState<LogLevel>('all');
   const [autoScroll, setAutoScroll] = React.useState(true);
   const logRef = React.useRef<HTMLDivElement>(null);
@@ -28,15 +31,15 @@ export function LogViewer({ items, maxHeight = 300 }: LogViewerProps) {
     return items.filter(i => i.status === 'completed' || i.status === 'downloading');
   }, [items, filter]);
 
-  const scrollToBottom = () => {
+  const scrollToBottom = React.useCallback(() => {
     if (logRef.current && autoScroll) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  };
+  }, [autoScroll]);
 
   React.useEffect(() => {
     scrollToBottom();
-  }, [filteredItems, autoScroll]);
+  }, [filteredItems, scrollToBottom]);
 
   const handleCopy = async () => {
     const text = filteredItems
@@ -53,8 +56,7 @@ export function LogViewer({ items, maxHeight = 300 }: LogViewerProps) {
   };
 
   const handleClear = () => {
-    // This would need to be connected to the store to actually clear
-    console.log('Clear logs requested');
+    onClear?.();
   };
 
   if (items.length === 0) {
@@ -68,7 +70,13 @@ export function LogViewer({ items, maxHeight = 300 }: LogViewerProps) {
           <Button variant="ghost" size="icon" onClick={handleCopy} title="Copiar logs">
             <Copy className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={handleClear} title="Limpar logs">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleClear}
+            disabled={!onClear || !canClear}
+            title="Limpar logs"
+          >
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
@@ -112,7 +120,13 @@ export function LogViewer({ items, maxHeight = 300 }: LogViewerProps) {
         <Button variant="ghost" size="icon" onClick={handleCopy} title="Copiar logs">
           <Copy className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" onClick={handleClear} title="Limpar logs">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={handleClear}
+          disabled={!onClear || !canClear}
+          title="Limpar logs"
+        >
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>

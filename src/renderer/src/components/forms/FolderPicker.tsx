@@ -1,7 +1,7 @@
 'use client';
 
 import { ExternalLink, FolderOpen } from 'lucide-react';
-import * as React from 'react';
+import { cn } from '../../utils/cn';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -23,8 +23,6 @@ export function FolderPicker({
   disabled,
   error,
 }: FolderPickerProps) {
-  const [hovered, setHovered] = React.useState(false);
-
   const handleSelectFolder = async () => {
     if (!window.electronAPI) return;
 
@@ -59,19 +57,20 @@ export function FolderPicker({
           onChange={e => onChange(e.target.value)}
           disabled={disabled}
           error={error}
-          className="pr-24"
+          className={cn('h-10', value ? 'pr-[4.75rem]' : 'pr-12')}
           readOnly
         />
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+        <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
           <Button
             variant="outline"
             size="icon"
             onClick={handleSelectFolder}
             disabled={disabled}
             aria-label="Selecionar pasta"
-            className="h-8 w-8"
+            title="Selecionar pasta"
+            className="h-7 w-7"
           >
-            <FolderOpen className="h-4 w-4" />
+            <FolderOpen className="h-3.5 w-3.5" />
           </Button>
           {value && (
             <Button
@@ -79,9 +78,10 @@ export function FolderPicker({
               size="icon"
               onClick={handleOpenFolder}
               aria-label="Abrir pasta no Explorer"
-              className="h-8 w-8 opacity-0 transition-opacity group-hover:opacity-100"
+              title="Abrir pasta no Explorer"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
             >
-              <ExternalLink className="h-4 w-4" />
+              <ExternalLink className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>

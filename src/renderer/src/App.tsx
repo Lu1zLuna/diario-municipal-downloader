@@ -97,8 +97,16 @@ function ReportView({
 export default function App() {
   const { config, loading: configLoading, updateConfig } = useConfig();
   const { toast } = useToast();
-  const { downloading, progress, report, error, startDownload, cancelDownload, clearReport } =
-    useDownload();
+  const {
+    downloading,
+    progress,
+    report,
+    error,
+    startDownload,
+    cancelDownload,
+    clearProgress,
+    clearReport,
+  } = useDownload();
 
   const [expanded, setExpanded] = useState(false);
   const [startDate, setStartDate] = useState(firstDayOfCurrentMonth());
@@ -373,7 +381,7 @@ export default function App() {
             </TabsContent>
 
             <TabsContent value="logs" className="min-h-0 flex-1">
-              <LogViewer items={progress} />
+              <LogViewer items={progress} onClear={clearProgress} canClear={!downloading} />
             </TabsContent>
 
             <TabsContent value="report" className="min-h-0 flex-1">
