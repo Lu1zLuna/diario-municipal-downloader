@@ -96,11 +96,11 @@ chore(deps): atualizar electron para v30
 
 | Pasta | O que adicionar/modificar |
 |-------|--------------------------|
-| `src/main/scraper/` | Lógica de navegação e extração do site |
-| `src/main/downloader/` | Lógica de download, retry, renomeação |
+| `src/main/scraper/` | API do calendário, datas e tipos |
+| `src/main/downloader/` | Lógica de download, retry, renomeação e sufixos |
 | `src/renderer/src/components/` | Componentes da interface |
 | `src/renderer/src/hooks/` | Hooks customizados |
-| `src/renderer/src/store/` | Estado global Zustand |
+| `src/**/*.test.ts` | Testes unitários (Vitest) |
 | `docs/` | Documentação do usuário e desenvolvedor |
 | `.github/workflows/` | CI/CD |
 

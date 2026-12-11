@@ -1,5 +1,8 @@
 # Arquitetura do Programa - Diário Municipal Downloader
 
+> **Nota:** este documento registra a concepção original do projeto. A implementação evoluiu para a API JSON do SIGPub (consulta dia a dia, sem navegar mês a mês), o zustand foi removido e a edição certificada ainda não é baixada. Para o estado atual, consulte o [README](README.md) e o [guia de desenvolvimento](docs/development.md).
+
+
 ## 1. Visão Geral
 
 Aplicação desktop para Windows que baixa edições do Diário Municipal (Maceió e outros municípios que usam a plataforma SIGPub - https://www.diariomunicipal.com.br/) em um intervalo de datas, renomeando os arquivos segundo convenção definida.

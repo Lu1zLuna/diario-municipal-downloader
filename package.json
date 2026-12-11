@@ -1,7 +1,7 @@
 {
   "name": "diario-municipal-downloader",
   "version": "0.1.0",
-  "description": "Aplicação desktop para baixar edições do Diário Municipal (Maceió e outros municípios)",
+  "description": "Aplicativo desktop para baixar edições do Diário Municipal de Maceió (plataforma SIGPub)",
   "author": "Lu1zLuna <Lu1zLuna@users.noreply.github.com>",
   "license": "MIT",
   "main": "dist/main/index.js",
@@ -116,8 +116,7 @@
           ]
         }
       ],
-      "icon": "resources/icon.ico",
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "icon": "resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -127,12 +126,16 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Diário Municipal Downloader",
       "installerHeaderIcon": "resources/installer-header.bmp",
-      "license": "resources/license.txt"
+      "license": "resources/license.txt",
+      "artifactName": "Diario-Municipal-Downloader-Setup-${version}.${ext}"
     },
     "publish": {
       "provider": "github",
       "owner": "Lu1zLuna",
       "repo": "diario-municipal-downloader"
+    },
+    "portable": {
+      "artifactName": "Diario-Municipal-Downloader-Portable-${version}.${ext}"
     }
   },
   "engines": {

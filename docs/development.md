@@ -22,8 +22,9 @@ O programa segue o padrão de arquitetura do Electron com separação clara entr
 │                 PROCESSO DE RENDERIZAÇÃO (Renderer)             │
 │  (React + Vite)                                                 │
 │  ┌─────────────┐  ┌─────────────┐  ┌──────────────────────┐   │
-│  │   UI        │  │   Zustand   │  │   Custom Hooks       │   │
-│  │  Components │  │    Store    │  │   (useDownload, etc) │   │
+│  │   UI        │  │  Hooks e    │  │   Custom Hooks       │   │
+│  │  Components │  │  estado     │  │   (useDownload, etc) │   │
+│  │             │  │  local      │  │                      │   │
 │  └─────────────┘  └─────────────┘  └──────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -72,13 +73,14 @@ sequenceDiagram
     U->>UI: Preenche formulário + "Iniciar"
     UI->>IPC: download:start(params)
     IPC->>Main: Validar parâmetros (Zod)
-    Main->>PW: launch({headless: true})
-    loop Para cada mês no intervalo
-        Main->>PW: goto(calendário mês/ano)
-        Main->>PW: extrairDiasComEdicao()
-        PW-->>Main: [{date, edicaoId}]
+    Main->>PW: launch({headless: true}) e goto(home)
+    PW-->>Main: token CSRF (calendar[_token])
+    loop Para cada dia do intervalo
+        Main->>Site: POST /materia/calendario
+        Main->>Site: POST /materia/calendario/extra
+        Site-->>Main: JSON com id, numero_edicao e link_diario
     end
-    Main->>Main: Filtrar por intervalo exato
+    Main->>Main: Agrupar extras do dia (_extraA, _extraB…)
     par Download paralelo (máx. N simultâneos)
         Main->>Site: GET pdfUrl
         Site-->>Main: stream PDF
@@ -104,17 +106,20 @@ Define todos os handlers IPC. Cada handler:
 4. Retorno resultado ou erro
 
 #### `src/main/scraper/calendar.ts`
-Responsável por navegar pelo calendário do site usando Playwright. Funções principais:
-- `initializeBrowser()` - Inicia Chromium headless
-- `scrapeMes(ano, mes)` - Extrai edições de um mês específico
-- `scrapeIntervalo(startDate, endDate)` - Extrai edições em um intervalo
-- `extractDownloadUrls(edicaoId)` - Obtém URLs de download de uma edição
+Responsável pela API JSON do SIGPub usando Playwright apenas para obter cookies e o token CSRF. Funções principais:
+- `openContext()` - Inicia o Chromium headless e lê o `calendar[_token]` da home
+- `postCalendar()` - Faz o POST do dia (regular ou extra) com backoff em 429 e renovação de token
+- `scrapeIntervalo(startDate, endDate, shouldCancel)` - Consulta dia a dia, incluindo as extras
+- `closeBrowser()` - Encerra o navegador ao sair do app
+
+Os dias do intervalo são calculados por `src/main/scraper/dates.ts`, testável sem Electron.
 
 #### `src/main/downloader/index.ts`
 Gerencia downloads com:
 - Controle de concorrência via `p-limit`
 - Retry com backoff exponencial
 - Detecção de arquivos já existentes
+- Cancelamento (aborta requisições em voo e falha a fila)
 - Geração de nomes de arquivo conforme convenção
 - Emissão de eventos de progresso
 
@@ -148,9 +153,6 @@ Hook que gerencia o ciclo de vida do download, assina eventos de progresso via I
 
 #### `src/renderer/src/hooks/useConfig.ts`
 Hook para carregar e atualizar configurações persistidas.
-
-#### `src/renderer/src/store/index.ts`
-Estado global Zustand com persistência parcial (apenas sidebar e tema).
 
 #### `src/renderer/src/components/`
 - `ui/` - Componentes base (shadcn/ui): Button, Input, Card, Progress, etc.
@@ -188,11 +190,14 @@ Expõe a API `electronAPI` via `contextBridge.exposeInMainWorld`. Apenas método
 
 ### Testes Unitários (Vitest)
 
-Localizados em `tests/main/` e `tests/renderer/`.
+Ficam ao lado do código (`src/**/*.test.ts`). Hoje cobrem nomes de arquivo, retry,
+ordenação das extras, datas e validação de formulário.
 
 ```bash
 pnpm test
 ```
+
+O `typecheck` roda também o `tsconfig.test.json`.
 
 ### Testes E2E (Playwright)
 
@@ -237,7 +242,7 @@ pnpm dist:win
 ## Solução de Problemas Comuns
 
 ### O calendário não carrega
-O site usa JavaScript pesado. O Playwright espera por seletores específicos. Se o site mudar sua estrutura, os seletores em `calendar.ts` precisarão ser atualizados.
+O scraper depende do endpoint `POST /materia/calendario` e do token CSRF. Se o site mudar o nome do token ou o formato do JSON, os logs mostram a resposta inesperada e o código precisa ser ajustado em `calendar.ts`. Em dias com 429, o backoff pode levar alguns minutos.
 
 ### Download falha com erro de rede
 O sistema de retry tenta até 3 vezes com backoff exponencial. Se falhar persistentemente, verifique a conexão de internet.
