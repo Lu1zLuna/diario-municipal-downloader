@@ -7,6 +7,8 @@ import {
   getMonthsBetween,
   isDateInRange,
   lastDayOfCurrentMonth,
+  maskDateInput,
+  parseDateInput,
   toISODate,
   today,
 } from './date.js';
@@ -23,6 +25,38 @@ describe('toISODate / fromISODate', () => {
     expect(date.getMonth()).toBe(10);
     expect(date.getDate()).toBe(13);
     expect(toISODate(date)).toBe('2026-11-13');
+  });
+});
+
+describe('maskDateInput / parseDateInput', () => {
+  it('formata a digitação como dd/MM/yyyy', () => {
+    expect(maskDateInput('1')).toBe('1');
+    expect(maskDateInput('13')).toBe('13');
+    expect(maskDateInput('131')).toBe('13/1');
+    expect(maskDateInput('1311')).toBe('13/11');
+    expect(maskDateInput('13112')).toBe('13/11/2');
+    expect(maskDateInput('13112026')).toBe('13/11/2026');
+  });
+
+  it('ignora separadores e limita a oito dígitos', () => {
+    expect(maskDateInput('13-11-2026')).toBe('13/11/2026');
+    expect(maskDateInput('131120269999')).toBe('13/11/2026');
+  });
+
+  it('converte uma data brasileira válida', () => {
+    expect(parseDateInput('13/11/2026')).toBe('2026-11-13');
+  });
+
+  it('aceita 29 de fevereiro em ano bissexto', () => {
+    expect(parseDateInput('29/02/2024')).toBe('2024-02-29');
+  });
+
+  it('recusa datas inexistentes e formatos incompletos', () => {
+    expect(parseDateInput('29/02/2025')).toBeNull();
+    expect(parseDateInput('31/04/2026')).toBeNull();
+    expect(parseDateInput('13/13/2026')).toBeNull();
+    expect(parseDateInput('13/11')).toBeNull();
+    expect(parseDateInput('')).toBeNull();
   });
 });
 

@@ -13,7 +13,7 @@ import { ptBR } from 'date-fns/locale';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '../../utils/cn';
-import { toISODate, today } from '../../utils/date';
+import { maskDateInput, parseDateInput, toISODate, today } from '../../utils/date';
 import { Button } from '../ui/button';
 
 interface DateRangeFieldProps {
@@ -53,8 +53,23 @@ export function DateRangeField({
   const [open, setOpen] = useState<'start' | 'end' | null>(null);
   const [month, setMonth] = useState(() => startOfMonth(parseISO(startDate)));
   const [anchor, setAnchor] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState(() => ({
+    start: display(startDate),
+    end: display(endDate),
+  }));
+  const [focusedField, setFocusedField] = useState<'start' | 'end' | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'start' | 'end', string>>>({});
 
   const days = daysBetween(startDate, endDate);
+  const fieldError = fieldErrors.start || fieldErrors.end;
+
+  // Mantém os campos sincronizados com o calendário sem atrapalhar quem digita.
+  useEffect(() => {
+    setDrafts(current => ({
+      start: focusedField === 'start' ? current.start : display(startDate),
+      end: focusedField === 'end' ? current.end : display(endDate),
+    }));
+  }, [startDate, endDate, focusedField]);
 
   useEffect(() => {
     if (!open) setAnchor(null);
@@ -78,9 +93,72 @@ export function DateRangeField({
 
   const openCalendar = (field: 'start' | 'end') => {
     if (disabled) return;
+    setDrafts(current => ({
+      ...current,
+      [field]: display(field === 'start' ? startDate : endDate),
+    }));
+    setFieldErrors(current => ({ ...current, [field]: undefined }));
     setMonth(startOfMonth(parseISO(field === 'start' ? startDate : endDate)));
     setAnchor(field === 'end' ? startDate : null);
     setOpen(field);
+  };
+
+  const applyTypedDate = (field: 'start' | 'end', iso: string) => {
+    let nextStart: string;
+    let nextEnd: string;
+
+    if (field === 'start') {
+      nextStart = iso <= endDate ? iso : endDate;
+      nextEnd = iso <= endDate ? endDate : iso;
+    } else {
+      nextStart = iso <= startDate ? iso : startDate;
+      nextEnd = iso <= startDate ? startDate : iso;
+    }
+
+    onChange(nextStart, nextEnd);
+
+    // Reflete o intervalo aplicado, mesmo quando o campo digitado foi reordenado.
+    setDrafts({ start: display(nextStart), end: display(nextEnd) });
+
+    if (open === field) setMonth(startOfMonth(parseISO(iso)));
+  };
+
+  const setFieldError = (field: 'start' | 'end', message?: string) => {
+    setFieldErrors(current => ({ ...current, [field]: message }));
+  };
+
+  const handleDateChange = (field: 'start' | 'end', raw: string) => {
+    const masked = maskDateInput(raw);
+    setDrafts(current => ({ ...current, [field]: masked }));
+
+    if (masked.replace(/\D/g, '').length < 8) {
+      setFieldError(field);
+      return;
+    }
+
+    const iso = parseDateInput(masked);
+
+    if (!iso) {
+      setFieldError(field, 'Data inválida');
+      return;
+    }
+
+    if (iso < min || iso > max) {
+      setFieldError(field, `Data deve estar entre ${display(min)} e ${display(max)}`);
+      return;
+    }
+
+    setFieldError(field);
+    applyTypedDate(field, iso);
+  };
+
+  const handleDateBlur = (field: 'start' | 'end') => {
+    setFocusedField(current => (current === field ? null : current));
+    setFieldError(field);
+    setDrafts(current => ({
+      ...current,
+      [field]: display(field === 'start' ? startDate : endDate),
+    }));
   };
 
   const selectDay = (day: Date) => {
@@ -108,39 +186,66 @@ export function DateRangeField({
       <div className="grid grid-cols-2 gap-2">
         {(
           [
-            { field: 'start', label: 'De', value: startDate },
-            { field: 'end', label: 'Até', value: endDate },
+            { field: 'start', label: 'De' },
+            { field: 'end', label: 'Até' },
           ] as const
-        ).map(({ field, label, value }) => (
-          <button
+        ).map(({ field, label }) => (
+          <div
             key={field}
-            type="button"
-            disabled={disabled}
-            onClick={() => openCalendar(field)}
-            aria-label={`Escolher data ${label.toLowerCase()}`}
             className={cn(
-              'group relative flex h-[58px] flex-col items-start justify-center rounded-lg border bg-background px-3 text-left transition-colors',
-              'hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+              'relative flex h-[58px] flex-col justify-center rounded-lg border bg-background px-3 pr-10 transition-colors focus-within:ring-1 focus-within:ring-ring',
               open === field && 'border-primary bg-accent/50',
-              disabled && 'pointer-events-none opacity-60'
+              fieldErrors[field] && 'border-destructive',
+              disabled && 'opacity-60'
             )}
           >
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor={`${field}-date`}
+              className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+            >
               {label}
-            </span>
-            <span className="tabular text-sm font-medium">{display(value)}</span>
-            <CalendarDays
+            </label>
+            <input
+              id={`${field}-date`}
+              type="text"
+              value={drafts[field]}
+              onChange={event => handleDateChange(field, event.target.value)}
+              onFocus={event => {
+                setFocusedField(field);
+                event.currentTarget.select();
+              }}
+              onBlur={() => handleDateBlur(field)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+              placeholder="dd/mm/aaaa"
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              disabled={disabled}
+              aria-invalid={!!fieldErrors[field]}
+              className="tabular w-full bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground/50 disabled:cursor-not-allowed"
+            />
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => openCalendar(field)}
+              aria-label={`Escolher data ${label.toLowerCase()}`}
+              aria-expanded={open === field}
+              title={`Abrir calendário (${label})`}
               className={cn(
-                'absolute right-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground/60 transition-colors',
+                'absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none',
                 open === field && 'text-primary'
               )}
-            />
-          </button>
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+            </button>
+          </div>
         ))}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        {days === 1 ? '1 dia no período' : `${days} dias no período`}
+      <p className={cn('text-xs', fieldError ? 'text-destructive' : 'text-muted-foreground')}>
+        {fieldError || (days === 1 ? '1 dia no período' : `${days} dias no período`)}
       </p>
 
       {open && (
