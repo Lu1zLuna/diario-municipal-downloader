@@ -11,6 +11,15 @@ const FOLDER = 'C:\\Users\\Luiz\\Downloads\\Diário Municipal de Maceió';
 
 function mockScript({ mode, folder }) {
   const listeners = new Set();
+  // Mesma regra do app: um dia aleatório do ano corrente, estável na sessão.
+  const previewYear = new Date().getFullYear();
+  const daysInYear =
+    previewYear % 4 === 0 && (previewYear % 100 !== 0 || previewYear % 400 === 0) ? 366 : 365;
+  const previewDate = new Date(Date.UTC(previewYear, 0, 1 + Math.floor(Math.random() * daysInYear)))
+    .toISOString()
+    .slice(0, 10);
+  const [py, pm, pd] = previewDate.split('-');
+  const previewBr = `${pd}-${pm}-${py}`;
   const names = [
     'Diario Oficial 01_12_2026.pdf',
     'Diario Oficial 02_12_2026.pdf',
@@ -81,12 +90,12 @@ function mockScript({ mode, folder }) {
     },
     naming: {
       getTokens: async () => [
-        { token: '{day}', description: 'Dia (DD)', example: '13' },
-        { token: '{month}', description: 'Mês (MM)', example: '11' },
-        { token: '{year}', description: 'Ano (YYYY)', example: '2026' },
+        { token: '{day}', description: 'Dia (DD)', example: pd },
+        { token: '{month}', description: 'Mês (MM)', example: pm },
+        { token: '{year}', description: 'Ano (YYYY)', example: py },
         { token: '{extra}', description: 'Sufixo da edição extra do dia', example: '_extraA' },
-        { token: '{date}', description: 'Data completa (YYYY-MM-DD)', example: '2026-11-13' },
-        { token: '{dateBr}', description: 'Data brasileira (DD-MM-YYYY)', example: '13-11-2026' },
+        { token: '{date}', description: 'Data completa (YYYY-MM-DD)', example: previewDate },
+        { token: '{dateBr}', description: 'Data brasileira (DD-MM-YYYY)', example: previewBr },
         { token: '{id}', description: 'ID da edição', example: '118748' },
         { token: '{tipo}', description: 'Tipo do PDF', example: 'SIMPLES' },
         { token: '{parte}', description: 'Número da parte', example: 'p1' },
@@ -99,7 +108,7 @@ function mockScript({ mode, folder }) {
           value.includes('{day}') && value.includes('{month}') && value.includes('{year}')
             ? undefined
             : 'A convenção precisa conter {date}, {dateBr} ou {day}+{month}+{year}',
-        preview: 'Diario Oficial 13_11_2026.pdf',
+        preview: `Diario Oficial ${pd}_${pm}_${py}.pdf`,
       }),
     },
     download: {

@@ -2,11 +2,15 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CONVENTION,
+  PREVIEW_DATE,
   generateFileName,
   getAvailableTokens,
   resolveOutputPath,
   validateConvention,
 } from './file-namer.js';
+
+const [previewYear, previewMonth, previewDay] = PREVIEW_DATE.split('-');
+const previewBr = `${previewDay}-${previewMonth}-${previewYear}`;
 
 describe('generateFileName', () => {
   it('usa a convenção padrão do site', () => {
@@ -89,18 +93,27 @@ describe('validateConvention', () => {
     const result = validateConvention(DEFAULT_CONVENTION);
 
     expect(result.valid).toBe(true);
-    expect(result.preview).toBe('Diario Oficial 13_11_2026.pdf');
+    expect(result.preview).toBe(`Diario Oficial ${previewDay}_${previewMonth}_${previewYear}.pdf`);
   });
 
   it('aceita {date} isolado', () => {
-    expect(validateConvention('{date}')).toEqual({ valid: true, preview: '2026-11-13.pdf' });
+    expect(validateConvention('{date}')).toEqual({
+      valid: true,
+      preview: `${PREVIEW_DATE}.pdf`,
+    });
   });
 
   it('aceita {day} + {month} + {year}', () => {
     const result = validateConvention('{day}_{month}_{year}');
 
     expect(result.valid).toBe(true);
-    expect(result.preview).toBe('13_11_2026.pdf');
+    expect(result.preview).toBe(`${previewDay}_${previewMonth}_${previewYear}.pdf`);
+  });
+
+  it('usa um dia válido do ano corrente como exemplo da prévia', () => {
+    expect(PREVIEW_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(PREVIEW_DATE.startsWith(`${new Date().getFullYear()}-`)).toBe(true);
+    expect(validateConvention('{dateBr}').preview).toBe(`${previewBr}.pdf`);
   });
 
   it('recusa convenção sem data', () => {
@@ -136,5 +149,15 @@ describe('getAvailableTokens', () => {
       '{municipio}',
       '{sequencial}',
     ]);
+  });
+
+  it('usa a data da prévia como exemplo dos tokens de data', () => {
+    const byToken = new Map(getAvailableTokens().map(token => [token.token, token.example]));
+
+    expect(byToken.get('{date}')).toBe(PREVIEW_DATE);
+    expect(byToken.get('{dateBr}')).toBe(previewBr);
+    expect(byToken.get('{year}')).toBe(previewYear);
+    expect(byToken.get('{month}')).toBe(previewMonth);
+    expect(byToken.get('{day}')).toBe(previewDay);
   });
 });

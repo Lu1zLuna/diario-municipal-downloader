@@ -35,6 +35,33 @@ interface NamingTokens {
  */
 export const DEFAULT_CONVENTION = 'Diario Oficial {day}_{month}_{year}{extra}.pdf';
 
+function pickPreviewDate(): string {
+  const year = new Date().getFullYear();
+  const daysInYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 366 : 365;
+  const dayOfYear = Math.floor(Math.random() * daysInYear);
+  return new Date(Date.UTC(year, 0, 1 + dayOfYear)).toISOString().slice(0, 10);
+}
+
+/** Dia aleatório do ano corrente usado como exemplo na prévia; estável durante a sessão. */
+export const PREVIEW_DATE = pickPreviewDate();
+
+function previewTokens(date: string): NamingTokens {
+  const [year, month, day] = date.split('-');
+  return {
+    date,
+    dateBr: `${day}-${month}-${year}`,
+    year,
+    month,
+    day,
+    id: '118748',
+    tipo: 'SIMPLES',
+    extra: '',
+    parte: 'p1',
+    municipio: 'MACEIO',
+    sequencial: '0001',
+  };
+}
+
 function sanitizeFileName(name: string): string {
   // Remover caracteres inválidos no Windows
   return name
@@ -106,19 +133,7 @@ export function validateConvention(convention: string): {
   error?: string;
   preview: string;
 } {
-  const testTokens: NamingTokens = {
-    date: '2026-11-13',
-    dateBr: '13-11-2026',
-    year: '2026',
-    month: '11',
-    day: '13',
-    id: '118748',
-    tipo: 'SIMPLES',
-    extra: '',
-    parte: 'p1',
-    municipio: 'MACEIO',
-    sequencial: '0001',
-  };
+  const testTokens = previewTokens(PREVIEW_DATE);
 
   try {
     const preview = parseTokens(convention, testTokens);
@@ -144,13 +159,16 @@ export function validateConvention(convention: string): {
 }
 
 export function getAvailableTokens(): NamingToken[] {
+  const [year, month, day] = PREVIEW_DATE.split('-');
+  const dateBr = `${day}-${month}-${year}`;
+
   return [
-    { token: '{day}', description: 'Dia (DD)', example: '13' },
-    { token: '{month}', description: 'Mês (MM)', example: '11' },
-    { token: '{year}', description: 'Ano (YYYY)', example: '2026' },
+    { token: '{day}', description: 'Dia (DD)', example: day },
+    { token: '{month}', description: 'Mês (MM)', example: month },
+    { token: '{year}', description: 'Ano (YYYY)', example: year },
     { token: '{extra}', description: 'Sufixo da edição extra do dia', example: '_extraA' },
-    { token: '{date}', description: 'Data completa (YYYY-MM-DD)', example: '2026-11-13' },
-    { token: '{dateBr}', description: 'Data brasileira (DD-MM-YYYY)', example: '13-11-2026' },
+    { token: '{date}', description: 'Data completa (YYYY-MM-DD)', example: PREVIEW_DATE },
+    { token: '{dateBr}', description: 'Data brasileira (DD-MM-YYYY)', example: dateBr },
     { token: '{id}', description: 'ID da edição', example: '118748' },
     { token: '{tipo}', description: 'Tipo do PDF (SIMPLES/CERTIFICADA)', example: 'SIMPLES' },
     { token: '{parte}', description: 'Número da parte (p1, p2...)', example: 'p1' },
