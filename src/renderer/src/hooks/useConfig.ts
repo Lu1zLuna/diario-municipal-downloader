@@ -6,7 +6,10 @@ export function useConfig() {
   const [loading, setLoading] = useState(true);
 
   const loadConfig = useCallback(async () => {
-    if (!window.electronAPI) return;
+    if (!window.electronAPI) {
+      setLoading(false);
+      return;
+    }
     try {
       const cfg = await window.electronAPI.config.getAll();
       setConfigState(cfg);

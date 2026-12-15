@@ -38,6 +38,9 @@ coverage/
 electron-builder.json
 release/
 
+# UI preview harness (artefatos locais de validação visual)
+_preview/
+
 # pnpm store
 .pnpm-store
 

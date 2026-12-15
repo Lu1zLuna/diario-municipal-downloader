@@ -9,11 +9,13 @@ let mainWindow: BrowserWindow | null = null;
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 420,
-    height: 700,
-    minWidth: 380,
-    minHeight: 560,
+    width: 580,
+    height: 820,
+    minWidth: 480,
+    minHeight: 640,
     title: 'Diário Municipal Downloader',
+    backgroundColor: '#F4F7F9',
+    autoHideMenuBar: true,
     icon: path.join(__dirname, '../../resources/icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),

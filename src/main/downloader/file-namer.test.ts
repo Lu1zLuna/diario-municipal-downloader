@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CONVENTION,
@@ -79,7 +80,7 @@ describe('resolveOutputPath', () => {
       'simples'
     );
 
-    expect(result).toBe('/downloads/Diario Oficial 13_11_2026.pdf');
+    expect(result).toBe(path.join('/downloads', 'Diario Oficial 13_11_2026.pdf'));
   });
 });
 

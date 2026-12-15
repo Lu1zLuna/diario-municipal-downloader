@@ -20,12 +20,16 @@ export function useDownload(): UseDownloadReturn {
 
   const progressMapRef = useRef<Map<string, DownloadProgress>>(new Map());
   const unsubscribeRef = useRef<(() => void) | null>(null);
+  /** Só aceita eventos da execução atual; descarta eventos de um download cancelado. */
+  const acceptProgressRef = useRef(false);
+  const runIdRef = useRef(0);
 
   // Subscrever a eventos de progresso
   useEffect(() => {
     if (!window.electronAPI) return;
 
     unsubscribeRef.current = window.electronAPI.download.onProgress((p: DownloadProgress) => {
+      if (!acceptProgressRef.current) return;
       progressMapRef.current.set(p.taskId, p);
       setProgress(Array.from(progressMapRef.current.values()));
     });
@@ -41,6 +45,8 @@ export function useDownload(): UseDownloadReturn {
       return;
     }
 
+    const runId = ++runIdRef.current;
+    acceptProgressRef.current = true;
     setDownloading(true);
     setError(null);
     setReport(null);
@@ -49,6 +55,7 @@ export function useDownload(): UseDownloadReturn {
 
     try {
       const result = await window.electronAPI.download.start(params);
+      if (runId !== runIdRef.current) return;
 
       if (result.success && result.report) {
         setReport(result.report);
@@ -56,14 +63,22 @@ export function useDownload(): UseDownloadReturn {
         setError(result.error || 'Erro desconhecido no download');
       }
     } catch (err) {
+      if (runId !== runIdRef.current) return;
       setError(err instanceof Error ? err.message : 'Erro ao iniciar download');
     } finally {
-      setDownloading(false);
+      if (runId === runIdRef.current) {
+        acceptProgressRef.current = false;
+        setDownloading(false);
+      }
     }
   }, []);
 
   const cancelDownload = useCallback(async (): Promise<boolean> => {
     if (!window.electronAPI) return false;
+
+    // Invalida a execução atual para que o resultado pendente seja ignorado.
+    runIdRef.current += 1;
+    acceptProgressRef.current = false;
 
     try {
       const result = await window.electronAPI.download.cancel();
@@ -84,8 +99,6 @@ export function useDownload(): UseDownloadReturn {
   const clearReport = useCallback(() => {
     setReport(null);
     setError(null);
-    progressMapRef.current.clear();
-    setProgress([]);
   }, []);
 
   return {
