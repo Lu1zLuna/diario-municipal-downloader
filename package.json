@@ -1,6 +1,6 @@
 {
   "name": "diario-municipal-downloader",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Aplicativo desktop para baixar edições do Diário Municipal de Maceió (plataforma SIGPub)",
   "author": "Lu1zLuna <Lu1zLuna@users.noreply.github.com>",
   "license": "MIT",
