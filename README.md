@@ -3,7 +3,7 @@
 [![CI](https://github.com/Lu1zLuna/diario-municipal-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/Lu1zLuna/diario-municipal-downloader/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Lu1zLuna/diario-municipal-downloader)](https://github.com/Lu1zLuna/diario-municipal-downloader/releases)
 
-Aplicativo desktop para Windows que baixa, em lote, as edições do **Diário Oficial de Maceió** dentro de um intervalo de datas. O programa consulta a API JSON do calendário da plataforma SIGPub, inclui as **edições extraordinárias** do dia, renomeia os PDFs por uma convenção configurável e mostra progresso e relatório ao final.
+Para facilitar o controle e armazenamentp das edições do Diário Oficial, criei um aplicativo desktop para Windows que baixa, em lote, as edições do **Diário Oficial de Maceió** dentro de um intervalo de datas e as armazena e um destino escolhido. O programa consulta a API JSON do calendário da plataforma SIGPub, inclui as **edições extraordinárias** do dia, renomeia os PDFs por uma convenção configurável e mostra progresso e relatório ao final.
 
 ## Funcionalidades
 
